@@ -232,7 +232,7 @@ func TestMigrateVersion10Roles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ms, err := loadMigrations(schemaFS)
+	ms, err := loadScripts(schemaFS, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestMigrateVersion10Roles(t *testing.T) {
 	before := dumpRows(t, s, []string{"SELECT id, name, token_hash, created_at FROM users ORDER BY id"})
 	s.Close()
 
-	s = open(t, path)
+	s = openHistorical(t, path, ms)
 	if v, err := s.SchemaVersion(ctx); err != nil || v != len(ms) {
 		t.Fatalf("schema version = %d, %v; want %d", v, err, len(ms))
 	}

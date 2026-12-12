@@ -229,7 +229,7 @@ func TestForgettingPaceActiveVsQuietScope(t *testing.T) {
 
 func TestMigrationV6ToV7CreatesScopeActivity(t *testing.T) {
 	ctx := context.Background()
-	ms, err := loadMigrations(schemaFS)
+	ms, err := loadScripts(schemaFS, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestMigrationV6ToV7CreatesScopeActivity(t *testing.T) {
 	}
 	db.Close()
 
-	upgraded := open(t, path)
+	upgraded := openHistorical(t, path, ms)
 	upgraded.SetClock(func() time.Time { return now })
 
 	// Recent scope (5d <= 7d): open discount is 0, score matches original curve.

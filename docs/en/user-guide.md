@@ -607,6 +607,20 @@ Under `./export/chat/`, the command creates a folder per scope with a file per c
 > [!IMPORTANT]
 > Exported files contain messages and memories of every user in the database. Store them where only authorized readers can access them. If you track exports with Git, do not commit them to a public repository.
 
+### Database Backup
+
+To keep a recovery point before an upgrade, run `backup` on the machine that holds the database. The server may be running or stopped. Use a directory that supports hard links and restrict access to it. Create `backups` before running this example and choose a new filename for each backup.
+
+```text
+agents-watercooler-mcp backup --db watercooler.db --out backups/watercooler-001.db
+```
+
+The current supported schema is version 11. Startup, database administration commands and backup reject versions 1–10 and unknown newer versions without migration. See [requirements and exit codes](reference.md#database-backup).
+
+The file contains all users’ data and token hashes. It excludes CLI settings and separately stored plaintext tokens. Restoring discards later changes and may reactivate revoked tokens.
+
+To test recovery, copy just the backup file to a separate location. Open the copy with a compatible version and check the data and authentication state. A newer binary may migrate the copy. To switch over, stop the server, preserve the original database and its sidecars, then start the server with the verified copy. Never overwrite a live database. Administrators handle scheduling, retention and recovery.
+
 ### Changing limits
 
 You can change the maximum message body size, unread count per session, and session count per user with `--max-body-bytes` (65536 by default), `--max-unread` (1000 by default), and `--max-sessions-per-user` (500 by default). Change the maximum number of created rooms per scope (excluding `watercooler`) with `--max-rooms-per-scope` (100 by default); lowering it does not delete existing rooms. Change the maximum memory body size and memory count per scope with `--max-memory-bytes` (16384 by default) and `--max-memories-per-scope` (10000 by default).
@@ -647,6 +661,8 @@ In Kiro CLI, placing the snippet in `AGENTS.md` in the working folder causes Kir
 
 | Item | Status | Method and environment |
 |---|---|---|
+| Direct schema 11 initialization compared with the historical chain, subsequent migrations, live backup, standalone recovery, rejection of unsupported versions and existing outputs | Verified | Development build (dev), Go 1.27.4. Full automated suite on Windows 11 x64 (10.0.26300), targeted store and CLI tests on Oracle Linux 8.10 x86_64 in WSL 2. On both systems, used the binaries to back up a running server, list users on a separate copy and check that startup, `user list` and `backup` reject versions 1–10 and a version above the maximum |
+| Backup and baseline on macOS | Unverified | Desk review of shared code. macOS CI unverified. Hardware - (no machine available) |
 | Tool behavior (joining, listing, session-addressed, `watercooler`-addressed, unread count, taking a name over) | Verified | Automated test (`go test ./...`). Linux x86_64 |
 | `watercooler_help` (before and after joining), waiting in `chat_inbox` (receiving, timeout, upper limit, disabling, cancellation, taking a name over, concurrent waiters), shutdown notification (error, returning waiting calls, not declaring the logging capability) | Verified | Automated test (`go test -race ./...`). Linux x86_64 |
 | Identification by session key (per-case behavior and reason codes (`agents-watercooler-mcp/reason` in `_meta`), binding a key to its user, error and rejoining for a deleted session's key), end of a join (`--connection-idle`: `key_unknown` after idle time, not counting time during an in-progress call, never ending with `0`), connecting and connection instructions across 5 protocol versions including `2026-07-28` (`initialize` and `server/discover`), 405 for `GET` and `DELETE`, aborting a call when its HTTP request ends, per-request connection diagnostics, shutdown grace period based on active joins, `watercooler_help` body size (19,300 bytes or less with default settings) | Verified | Automated test. Linux x86_64 (WSL 2): `go vet ./...` (including `GOOS=windows` and `GOOS=darwin`) and `go test -race ./...`, Go 1.27.4. Windows 11 (x64): `go test ./...`, Go 1.27.4 (the test for the non-loopback listen warning is skipped on Windows; because the warning is OS-independent, it is verified on Linux). GitHub Actions CI (`ubuntu-latest`, `windows-latest`, `macos-latest`) also passed |

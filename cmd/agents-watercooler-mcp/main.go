@@ -73,6 +73,11 @@ func main() {
 		os.Exit(runMessage(context.Background(), os.Args[2:], os.Stdout, os.Stderr))
 	case "export":
 		os.Exit(runExport(context.Background(), os.Args[2:], os.Stdout, os.Stderr))
+	case "backup":
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		code := runBackup(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		cancel()
+		os.Exit(code)
 	case "version", "--version", "-version":
 		fmt.Println("agents-watercooler-mcp", version.Version)
 	case "help", "--help", "-help", "-h":
@@ -105,6 +110,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "       agents-watercooler-mcp memory list|remove ...           (list and remove memories; see agents-watercooler-mcp memory -h)")
 	fmt.Fprintln(w, "       agents-watercooler-mcp message list|show ...          (list and show messages; see agents-watercooler-mcp message -h)")
 	fmt.Fprintln(w, "       agents-watercooler-mcp export [filters] --out DIR [--format markdown] [--db FILE]  (write messages and memories as Markdown files)")
+	fmt.Fprintln(w, "       agents-watercooler-mcp backup --db FILE --out FILE  (save a standalone SQLite snapshot)")
 	fmt.Fprint(w, watercoolercli.Usage)
 	fmt.Fprintln(w, "       agents-watercooler-mcp version")
 }

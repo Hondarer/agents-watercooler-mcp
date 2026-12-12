@@ -176,7 +176,7 @@ func TestMigrateVersion1KeepsData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ms, err := loadMigrations(schemaFS)
+	ms, err := loadScripts(schemaFS, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestMigrateVersion1KeepsData(t *testing.T) {
 	s.Close()
 
 	// Opening migrates.
-	s = open(t, path)
+	s = openHistorical(t, path, ms)
 	if v, _ := s.SchemaVersion(ctx); v != len(ms) {
 		t.Fatalf("schema version after migration = %d, want %d", v, len(ms))
 	}

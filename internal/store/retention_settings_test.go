@@ -103,7 +103,7 @@ func TestRetentionMigrationAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	ms, err := loadMigrations(schemaFS)
+	ms, err := loadScripts(schemaFS, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestRetentionMigrationAndRestart(t *testing.T) {
 		}
 	}
 
-	upgraded := open(t, path)
+	upgraded := openHistorical(t, path, ms)
 	upgraded.SetClock(clock.now)
 	if v, err := upgraded.SchemaVersion(ctx); err != nil || v != len(ms) {
 		t.Fatalf("schema = %d, %v, want %d", v, err, len(ms))

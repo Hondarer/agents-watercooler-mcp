@@ -182,7 +182,7 @@ func TestBranchMemoriesAndLimit(t *testing.T) {
 
 func TestMigrationV6ToV7PreservesDataAndSequence(t *testing.T) {
 	ctx := context.Background()
-	ms, err := loadMigrations(schemaFS)
+	ms, err := loadScripts(schemaFS, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,8 +236,8 @@ func TestMigrationV6ToV7PreservesDataAndSequence(t *testing.T) {
 			}
 			db.Close()
 
-			// Reopen with Open(), which applies migration 0007_branch.sql.
-			upgraded := open(t, path)
+			// Replay the historical chain including 0007_branch.sql.
+			upgraded := openHistorical(t, path, ms)
 			v, err := upgraded.SchemaVersion(ctx)
 			if err != nil || v != len(ms) {
 				t.Fatalf("version = %d, %v; want %d", v, err, len(ms))

@@ -28,7 +28,7 @@ func latestVersion(t *testing.T) int {
 	if len(ms) == 0 {
 		t.Fatal("no migrations embedded")
 	}
-	return len(ms)
+	return ms[len(ms)-1].version
 }
 
 func TestOpenCreatesSchema(t *testing.T) {

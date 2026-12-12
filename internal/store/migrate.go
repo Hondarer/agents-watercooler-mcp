@@ -12,11 +12,13 @@ import (
 	"strings"
 )
 
-// schemaFS embeds the migration scripts. A script is named NNNN_description.sql, where NNNN is
-// the schema version the script produces. Versions start at 1 and have no gaps. A released
-// script is never edited; schema changes are added as a new script.
+// This is also the oldest schema backup accepts. A new floor needs a matching
+// baseline script, independently of the highest numbered migration.
+const minSupportedSchemaVersion = 11
+
+// Released scripts stay immutable. The historical chain is exercised in tests.
 //
-//go:embed schema/*.sql
+//go:embed schema/*.sql schema/baseline/*.sql
 var schemaFS embed.FS
 
 type migration struct {
@@ -25,20 +27,40 @@ type migration struct {
 	sql     string
 }
 
-// loadMigrations reads the scripts of fsys in version order.
+// Start with one complete schema, followed only by later upgrades.
 func loadMigrations(fsys fs.FS) ([]migration, error) {
+	name := fmt.Sprintf("schema/baseline/%04d.sql", minSupportedSchemaVersion)
+	b, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return nil, err
+	}
+	upgrades, err := loadScripts(fsys, minSupportedSchemaVersion)
+	if err != nil {
+		return nil, err
+	}
+	initial := migration{version: minSupportedSchemaVersion, name: name, sql: string(b)}
+	return append([]migration{initial}, upgrades...), nil
+}
+
+func loadScripts(fsys fs.FS, after int) ([]migration, error) {
 	names, err := fs.Glob(fsys, "schema/*.sql")
 	if err != nil {
 		return nil, err
 	}
 	slices.Sort(names)
 	var ms []migration
-	for i, name := range names {
+	for _, name := range names {
 		base := strings.TrimPrefix(name, "schema/")
 		prefix, _, _ := strings.Cut(base, "_")
 		v, err := strconv.Atoi(prefix)
-		if err != nil || v != i+1 {
-			return nil, fmt.Errorf("migration %s: want version prefix %04d", base, i+1)
+		if err != nil || v <= 0 {
+			return nil, fmt.Errorf("invalid migration name %s", base)
+		}
+		if v <= after {
+			continue
+		}
+		if want := after + len(ms) + 1; v != want {
+			return nil, fmt.Errorf("migration %s: want version prefix %04d", base, want)
 		}
 		b, err := fs.ReadFile(fsys, name)
 		if err != nil {
@@ -68,6 +90,10 @@ func (s *Store) migrate(ctx context.Context) error {
 // connection around the transaction. If it cannot be switched back on, the error makes Open
 // fail and close the whole pool, so no connection without enforcement is used afterwards.
 func (s *Store) applyMigrations(ctx context.Context, ms []migration) (err error) {
+	if len(ms) == 0 {
+		return errors.New("empty migration plan")
+	}
+	first, latest := ms[0].version, ms[len(ms)-1].version
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
 		return err
@@ -87,22 +113,34 @@ func (s *Store) applyMigrations(ctx context.Context, ms []migration) (err error)
 		if err != nil {
 			return err
 		}
-		if current > len(ms) {
-			return fmt.Errorf("database schema version %d is newer than this binary supports (%d); use a newer agents-watercooler-mcp", current, len(ms))
+		if current == 0 {
+			var occupied bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*')").Scan(&occupied); err != nil {
+				return err
+			}
+			if occupied {
+				return errors.New("cannot initialize a nonempty database with schema version 0")
+			}
+		} else if current < first {
+			return fmt.Errorf("unsupported database schema version %d: minimum supported version is %d", current, first)
+		} else if current > latest {
+			return fmt.Errorf("database schema version %d is newer than this binary supports (%d); use a newer agents-watercooler-mcp", current, latest)
+		} else if current == latest {
+			return nil
 		}
-		for _, m := range ms[current:] {
+		for _, m := range ms {
+			if m.version <= current {
+				continue
+			}
 			if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 				return fmt.Errorf("apply migration %s: %w", m.name, err)
 			}
-		}
-		if current == len(ms) {
-			return nil
 		}
 		if err := checkForeignKeys(ctx, tx); err != nil {
 			return err
 		}
 		// PRAGMA does not accept bound parameters; the value is an int.
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", len(ms))); err != nil {
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", latest)); err != nil {
 			return fmt.Errorf("record schema version: %w", err)
 		}
 		return nil

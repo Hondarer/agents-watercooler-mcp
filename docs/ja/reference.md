@@ -8,6 +8,7 @@
 - [起動](#起動)
 - [ユーザーの管理](#ユーザーの管理)
 - [セッションとメッセージとメモリの管理と書き出し](#セッションとメッセージとメモリの管理と書き出し)
+- [データベースのバックアップ](#データベースのバックアップ)
 - [HTTP のパス](#http-のパス)
 - [認証](#認証)
 - [MCP サーバーとしての振る舞い](#mcp-サーバーとしての振る舞い)
@@ -49,6 +50,7 @@ agents-watercooler-mcp session list|remove ...
 agents-watercooler-mcp memory list|remove ...
 agents-watercooler-mcp message list|show ...
 agents-watercooler-mcp export [絞り込み] --out DIR ...
+agents-watercooler-mcp backup --db FILE --out FILE
 agents-watercooler-mcp connection add|remove|status|list ...
 agents-watercooler-mcp tools [--connection NAME] [--schema TOOL]
 agents-watercooler-mcp call [--connection NAME] [--as PARTICIPANT] [--json FILE] [--quiet] [--no-profile] TOOL [KEY=VALUE ...]
@@ -262,6 +264,18 @@ Table: 書き出すファイル
 - `DIR` がなければ作ります。同じ名前のファイルは上書きし、それ以外のファイルには触れません。絞り込んだ場合は、選ばれた記録を含むファイルだけを書き、出力先にある以前に書き出した他のファイルは消しません。
 - 書き出しは、1 つの読み取りのトランザクションで行います。サーバーの起動中でも、ある時点の内容になります。参照としては数えません。
 - 絞り込みを指定しない場合は、すべてのユーザーのメッセージとメモリを含みます。書き出したファイルは、読んでよい人だけが読める場所に置いてください。
+
+## データベースのバックアップ
+
+`agents-watercooler-mcp backup --db FILE --out FILE` は、OS のファイル権限で SQLite のオンラインバックアップを実行します。サーバーへの接続は不要です。
+
+- `--db` は既存の製品 DB を指定します。読み取り専用で開き、WAL を含む一時点のコミット済みデータを保存します。未作成、空、製品のテーブル構成と異なる DB は拒否します。
+- 通常起動と DB を開く管理コマンドは、作成可能な場合に空の DB を直接スキーマ版 11 で初期化します。対応範囲は下限 11 から組み込みの最新版 (11) までです。範囲外の既存版は移行・再初期化しません。`backup` も同じ範囲に限り、作成元の初期化や移行を行いません。
+- `--out` は既存フォルダー内の新しいファイル名です。親の作成や権限変更は行いません。入力と同じ名前、既存の出力、SQLite の補助ファイル (`-wal`、`-shm`、`-journal`) と衝突する名前は使えません。
+- 一時コピーの版とテーブル構成を照合し、`integrity_check` が単一の `ok` を返し、`foreign_key_check` で違反がないことを検査します。閉じたファイルをハードリンクで確定するため、保存先にはハードリンクのサポートが必要です。競合時も上書きしません。強制終了で残った一時フォルダーは復旧に使用しないでください。
+- 終了コードは保存完了 (標準出力) と `-h` / `--help` が 0、実行・検査エラーが 1、必須引数の不足・空値、未知のオプション、余分な位置引数が 2 です。エラーは標準エラーに出力します。
+
+[復旧の手順と注意点](user-guide.md#データベースのバックアップ) と [検証済みの範囲](user-guide.md#検証済みの範囲) を参照してください。
 
 ## HTTP のパス
 

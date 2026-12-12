@@ -10,6 +10,7 @@ For setup instructions and usage examples, see the [User Guide](user-guide.md).
 - [Startup](#startup)
 - [User Management](#user-management)
 - [Managing and Exporting Sessions, Messages, and Memories](#managing-and-exporting-sessions-messages-and-memories)
+- [Database Backup](#database-backup)
 - [HTTP Paths](#http-paths)
 - [Authentication](#authentication)
 - [Behavior as an MCP Server](#behavior-as-an-mcp-server)
@@ -51,6 +52,7 @@ agents-watercooler-mcp session list|remove ...
 agents-watercooler-mcp memory list|remove ...
 agents-watercooler-mcp message list|show ...
 agents-watercooler-mcp export [FILTERS] --out DIR ...
+agents-watercooler-mcp backup --db FILE --out FILE
 agents-watercooler-mcp connection add|remove|status|list ...
 agents-watercooler-mcp tools [--connection NAME] [--schema TOOL]
 agents-watercooler-mcp call [--connection NAME] [--as PARTICIPANT] [--json FILE] [--quiet] [--no-profile] TOOL [KEY=VALUE ...]
@@ -264,6 +266,18 @@ Because the `shared` scope has no identifier, no identifier is appended to its f
 - `DIR` is created if it does not exist. Files with the same name are overwritten and other files are left untouched. When filtered, only files containing selected records are written; previously exported files in the output directory are not deleted.
 - Export runs in a single read transaction, producing a point-in-time snapshot even while the server is running. It does not count as a reference.
 - Without filters, messages and memories of all users are included. Place exported files where only authorized readers can access them.
+
+## Database Backup
+
+`agents-watercooler-mcp backup --db FILE --out FILE` uses the SQLite online backup API with OS file permissions. It requires no server connection.
+
+- `--db` must identify an existing product database. Backup opens it read-only and captures committed data at one point in time, including changes in the WAL. It rejects missing or empty databases and mismatched table layouts.
+- Startup and database administration commands initialize empty databases directly at schema version 11 when creation is allowed. The supported range runs from 11 through the latest embedded version (11). Versions outside that range are neither migrated nor reinitialized. `backup` accepts the same range and never initializes or migrates the source.
+- `--out` must name a new file in an existing directory. The command leaves parent directory creation and permissions to the administrator. It rejects the input path, existing outputs and conflicts with SQLite sidecars (`-wal`, `-shm`, `-journal`).
+- Backup checks the temporary copy’s version and table layout, requires a single `ok` from `integrity_check` and no violations from `foreign_key_check`. The destination must support hard links to publish the closed file without overwriting concurrent output. Do not restore from temporary directories left after forced termination.
+- Exit codes are 0 for completion (reported on standard output) and `-h` / `--help`, 1 for runtime or verification errors, and 2 for missing or empty required arguments, unknown options or extra positional arguments. Errors go to standard error.
+
+See [recovery steps and precautions](user-guide.md#database-backup) and [verified scope](user-guide.md#verified-scope).
 
 ## HTTP Paths
 
