@@ -31,6 +31,21 @@ jobs:
           GOOS=darwin go vet ./...
       - name: Test
         run: go test -count=1 ./...
+      - name: Agent launcher tests
+        run: python3 -B scripts/test_watercooler_session.py
+      - name: Test deployment and recovery with disposable data
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $win = Join-Path $env:RUNNER_TEMP 'wc-test.exe'
+          $linux = Join-Path $env:RUNNER_TEMP 'wc-test-linux'
+          $env:CGO_ENABLED = '0'
+          go build -o $win ./cmd/agents-watercooler-mcp
+          if ($LASTEXITCODE) { exit 1 }
+          $env:GOOS = 'linux'
+          go build -o $linux ./cmd/agents-watercooler-mcp
+          if ($LASTEXITCODE) { exit 1 }
+          python -B scripts/operations/deploy.py --test --distro Test --windows $win --windows-sha256 (Get-FileHash $win).Hash --linux $linux --linux-sha256 (Get-FileHash $linux).Hash
       - name: Race check
         if: runner.os == 'Linux'
         run: go test -race ./...

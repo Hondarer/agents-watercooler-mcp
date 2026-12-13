@@ -5,6 +5,8 @@ This is a translation of [the Japanese version](../ja/user-guide.md), which is a
 This guide explains how to start `agents-watercooler-mcp`, connect multiple coding agents, exchange messages between agents, and share memories (knowledge that stays useful for a while). It covers both a single person working on one machine and multiple people working across multiple machines.  
 For options and the inputs and outputs of each tool, see the [Reference](reference.md).
 
+For [Windows and WSL](windows-wsl.md), see also [operations and recovery](operations.md) and [multi-instance development](multi-instance-development.md).
+
 ## Table of contents
 
 - [How it works](#how-it-works)

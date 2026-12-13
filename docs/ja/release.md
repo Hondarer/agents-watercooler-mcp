@@ -1,0 +1,75 @@
+# リリース候補の試行と正式公開
+
+保守担当者向けの手順です。ソースの共有、候補版（RC）の受入、正式公開は別々に判断します。RC の試行では正式タグや GitHub Release を作成しません。
+
+## 1. ソースを固定する
+
+- `git status --short`、`git diff --cached --name-status`、`git diff --cached`、`git diff --cached --check` で対象を確認します。個人設定、秘密、運用記録、意図しない生成物を除きます。`go vet ./...` と `go test -count=1 ./...` を実行します。
+- 公開が承認された変更を通常の手順で main に反映します。リモートとローカルで対象コミットの完全な ID を照合し、そのコミットの [CI](../../.github/workflows/ci.yml) で Linux、Windows、macOS のテスト、Linux の追加検査と全ターゲットのビルドが通ったことを確認します。競合や差分の不一致があれば停止し、共有履歴を書き換えません。
+
+次の例は Bash、Git、Go、GNU Make と `sha256sum` を使います。リポジトリのルートから開始し、`REV` に照合済みの完全なコミット ID を設定します。独立した作業ツリーを使うと開発用の出力と混ざりません。
+
+```bash
+set -euo pipefail
+: "${REV:?Set REV to the full verified commit ID}"
+test "$(git rev-parse "$REV^{commit}")" = "$REV"
+stage=$(mktemp -d)
+git worktree add --detach "$stage/rc" "$REV"
+cd "$stage/rc"
+test -z "$(git status --porcelain)"
+rc="rc-${REV:0:12}"
+make windows-amd64 VERSION="$rc"
+candidate=dist/agents-watercooler-mcp-windows-amd64.exe
+go version -m "$candidate"
+sha256sum "$candidate"
+```
+
+`go version -m` で `vcs.revision`、`vcs.modified=false`、`GOOS=windows`、`GOARCH=amd64`、`CGO_ENABLED=0` を確認します。記録が欠けていたらビルド環境を確認します。Windows で候補の `version` を実行し、`rc-` と先頭 12 桁の組み合わせに一致することを確認します。バイナリを常用先とビルド先の外にコミット別に保管し、版、ダイジェスト、CI の URL、検証環境と結果を残します。
+
+## 2. 公開判断のための試行
+
+最初に一時 DB で稼働中の保存、既存出力の上書き拒否、単独の複製からの読み出しと対応外スキーマの拒否を確認します。実データを使う試行は[退避と復旧](operations.md)を準備してから開始します。試行期間中も通常のデータとして保護します。
+
+| 判定項目 | 確認する証拠 |
+|---|---|
+| ログオン起動 | 手動起動前にタスク履歴と単一プロセスを確認 |
+| 通信 | [両 OS](windows-wsl.md) で別ユーザーの送受信と返信を確認。登録一覧だけでは不十分 |
+| 開発との併用 | [両 develop](multi-instance-development.md) を同時に動かし、再起動中も常用の会話が続き、試験データが混ざらない |
+| 保存と復旧 | 日付変更と復帰後の当日分、複製上のユーザー、会話、メモリを確認 |
+| 運用判断 | 利用者が日常作業に支障なしと判断し、未検証条件と残るリスクを明記 |
+
+固定の経過日数で合格にしません。証拠が不足する場合は判断を保留します。試行中にソースが変わった場合は `git diff "$REV" <公開候補コミット>` で差分を確認し、変更の影響を受ける試験と対象コミットの CI をやり直します。
+
+## 3. 正式版を作る
+
+公開を決めたら、日本時間の公開当日を基準にタグとタイトルを `vYYYYMMDD.0.0` にそろえます。日付をまたいだ場合は再確認します。同名のタグ、Release、配布物があれば停止します。上書きしません。以下は試行と同じコミットの場合です。先ほどの Bash で続けます。
+
+```bash
+tag=$(TZ=Asia/Tokyo date +v%Y%m%d.0.0)
+test -z "$(git tag --list "$tag")"
+remote_tags=$(git ls-remote --tags origin "refs/tags/$tag")
+test -z "$remote_tags"
+git worktree add --detach "$stage/final" "$REV"
+cd "$stage/final"
+test -z "$(git status --porcelain)"
+make dist VERSION="$tag"
+(
+    cd dist
+    files=(agents-watercooler-mcp-{linux,darwin}-{amd64,arm64}
+           agents-watercooler-mcp-windows-{amd64,arm64}.exe)
+    for f in "${files[@]}"; do
+        go version -m "$f"
+    done
+    sha256sum "${files[@]}" > SHA256SUMS
+    sha256sum -c SHA256SUMS
+)
+```
+
+- [Makefile](../../Makefile) の `dist` はスキル用の配置先にもコピーします。添付するのは `dist/` の上記 6 本と `SHA256SUMS` の計 7 点です。各ファイルのコミット、未変更状態、OS・CPU、CGO 設定を照合します。`version` と試行時の動作確認を正式版でも繰り返します。
+- 検証済みコミットを指定して通常の GitHub Release を作成します。ノートは英語、日本語の順で変更点、対応 DB、更新・復旧時の注意、OS と CPU の選び方、チェックサム、Linux と macOS での `chmod +x`、タグ固定の利用ガイド、検証済み・未検証範囲を示します。
+- 公開後、タグの参照先、公開状態、タイトル、添付名、サイズ、SHA-256 を手元の記録と照合します。利用者は選んだファイルを Windows なら `Get-FileHash -Algorithm SHA256 -LiteralPath $file`、Linux なら `sha256sum`、macOS なら `shasum -a 256` で照合してから実行します。
+
+## 検証範囲
+
+- 検証済。`v20261212.0.0` の全 6 本のビルド情報と配布物の照合、Windows 11 x64 と WSL 2（Oracle Linux 8.10 x86_64）での amd64 版の `version` 実行。Windows 用 `rc-b8f65cf2b8ae` は Go 1.27.4 でビルド情報と一時 DB を検査。
+- 未検証。掲載した Bash の一括実行、Windows と Linux の arm64 実機、試行環境から正式版への実更新。macOS 実機は機材がないため「-」。机上確認と macos-latest の CI に限ります。
