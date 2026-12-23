@@ -26,7 +26,7 @@ func messageCmd(args ...string) (int, string, string) {
 // messageCmdRaw runs the subcommand without untabling its output.
 func messageCmdRaw(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := runMessage(context.Background(), args, &stdout, &stderr)
+	code := messageGroup(context.Background()).Run(args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -486,7 +486,7 @@ func TestMessageUsageErrors(t *testing.T) {
 		want string
 	}{
 		{nil, 2, "usage"},
-		{[]string{"nope"}, 2, "unknown message command"},
+		{[]string{"nope"}, 2, "unknown command"},
 		{[]string{"list", "x"}, 2, "no argument"},
 		{[]string{"list", "--state", "read"}, 2, "unknown --state"},
 		{[]string{"list", "--state", "queued", "--scope-id", "x"}, 2, "--scope-id needs --scope"},
@@ -496,7 +496,7 @@ func TestMessageUsageErrors(t *testing.T) {
 		{[]string{"list", "--limit", "0"}, 2, "--limit must be at least 1"},
 		{[]string{"list", "--before-id", "0"}, 2, "--before-id must be a positive message ID"},
 		{[]string{"list", "--before-id", "-1"}, 2, "--before-id must be a positive message ID"},
-		{[]string{"list", "--user", "bad name", "--db", missing}, 1, "invalid user name"},
+		{[]string{"list", "--user", "bad name", "--db", missing}, 2, "invalid user name"},
 		{[]string{"list", "--since", "yesterday", "--db", missing}, 2, "invalid --since"},
 		{[]string{"show"}, 2, "one message ID"},
 		{[]string{"show", "abc"}, 2, "one message ID"},
@@ -515,7 +515,7 @@ func TestMessageUsageErrors(t *testing.T) {
 	if code, stdout, stderr := messageCmd("help"); code != 0 || !strings.Contains(stdout, "message show") || stderr != "" {
 		t.Errorf("help: %d %q %s", code, stdout, stderr)
 	}
-	if code, stdout, stderr := messageCmd("list", "--help"); code != 0 || stdout != "" || !strings.Contains(stderr, "--before-id") {
+	if code, stdout, stderr := messageCmd("list", "--help"); code != 0 || stderr != "" || !strings.Contains(stdout, "--before-id") {
 		t.Errorf("list --help: %d %q %s", code, stdout, stderr)
 	}
 	for _, args := range [][]string{
@@ -540,8 +540,8 @@ func TestMessageUsageErrors(t *testing.T) {
 	}
 
 	var usageText bytes.Buffer
-	usage(&usageText)
-	if !strings.Contains(usageText.String(), "message list|show") || !strings.Contains(usageText.String(), "export [filters]") {
+	rootGroup(context.Background(), nil).PrintHelp(&usageText)
+	if !strings.Contains(usageText.String(), "message list|show") || !strings.Contains(usageText.String(), "export [--user NAME]") {
 		t.Errorf("top-level usage:\n%s", usageText.String())
 	}
 }

@@ -26,6 +26,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hondarer/agents-watercooler-mcp/internal/cmdline"
 	"github.com/hondarer/agents-watercooler-mcp/internal/config"
 	"github.com/hondarer/agents-watercooler-mcp/internal/netsrc"
 	"github.com/hondarer/agents-watercooler-mcp/internal/server"
@@ -39,84 +40,76 @@ func main() {
 	log.SetPrefix("agents-watercooler-mcp: ")
 	log.SetFlags(0)
 
-	if len(os.Args) < 2 {
-		usage(os.Stderr)
-		os.Exit(2)
+	args := os.Args[1:]
+	ctx := context.Background()
+	// These commands stop in an orderly way when they are interrupted. serve watches the
+	// signals itself, and the others can be killed at any time.
+	if len(args) > 0 && slices.Contains([]string{"connection", "tools", "call", "backup"}, args[0]) {
+		var stop context.CancelFunc
+		ctx, stop = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer stop()
 	}
-	switch os.Args[1] {
-	case "serve":
-		cfg, err := parseServeFlags(flag.NewFlagSet("agents-watercooler-mcp serve", flag.ContinueOnError), os.Args[2:])
-		switch {
-		case errors.Is(err, flag.ErrHelp):
-			return
-		case errors.Is(err, config.ErrRemoteNotAllowed):
-			log.Print(err)
-			os.Exit(2)
-		case err != nil:
-			log.Fatal(err)
-		}
-		sigs := make(chan os.Signal, 2)
-		signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
-		ctx, force := watchSignals(sigs)
-		if err := serve(ctx, force, cfg, nil); err != nil {
-			log.Fatal(err)
-		}
-	case "connection", "tools", "call":
-		os.Exit(runWatercoolerCLI(os.Args[1], os.Args[2:]))
-	case "user":
-		os.Exit(runUser(context.Background(), os.Args[2:], os.Stdout, os.Stderr))
-	case "session":
-		os.Exit(runSession(context.Background(), os.Args[2:], os.Stdout, os.Stderr))
-	case "memory":
-		os.Exit(runMemory(context.Background(), os.Args[2:], os.Stdout, os.Stderr))
-	case "message":
-		os.Exit(runMessage(context.Background(), os.Args[2:], os.Stdout, os.Stderr))
-	case "export":
-		os.Exit(runExport(context.Background(), os.Args[2:], os.Stdout, os.Stderr))
-	case "backup":
-		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		code := runBackup(ctx, os.Args[2:], os.Stdout, os.Stderr)
-		cancel()
-		os.Exit(code)
-	case "version", "--version", "-version":
-		fmt.Println("agents-watercooler-mcp", version.Version)
-	case "help", "--help", "-help", "-h":
-		usage(os.Stdout)
-	default:
-		log.Printf("unknown command %q", os.Args[1])
-		usage(os.Stderr)
-		os.Exit(2)
-	}
+	code := rootGroup(ctx, os.Stdin).Run(args, os.Stdout, os.Stderr)
+	os.Exit(code)
 }
 
-func runWatercoolerCLI(command string, args []string) int {
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
-	return watercoolercli.Run(ctx, command, args, os.Stdin, os.Stdout, os.Stderr)
-}
-
-func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: agents-watercooler-mcp serve [--listen ADDR] [--allow-remote] [--require-token] [--allowed-host NAME]... [--trusted-proxy ADDR|CIDR]... [--db FILE] [--inbox-wait-max DURATION]")
-	fmt.Fprintln(w, "           [--expire-after DURATION] [--retain-for DURATION] [--session-idle DURATION] [--cleanup-interval DURATION]")
-	fmt.Fprintln(w, "           [--max-body-bytes N] [--max-unread N] [--max-sessions-per-user N] [--max-rooms-per-scope N]")
-	fmt.Fprintln(w, "           [--memory-half-life DURATION] [--memory-fade-threshold X] [--memory-grace DURATION]")
-	for _, kind := range store.ScopeKinds() {
-		fmt.Fprintf(w, "           [--memory-%[1]s-half-life DURATION] [--memory-%[1]s-fade-threshold X] [--memory-%[1]s-grace DURATION]\n", kind)
+// rootGroup returns the subcommands of the executable.
+func rootGroup(ctx context.Context, stdin io.Reader) *cmdline.Group {
+	commands := []cmdline.Command{
+		{Name: "serve", Args: "[options]", Summary: "start the server", Run: runServe},
+		{Name: "user", Args: "add|list|role|allow-from|rotate|expiry|remove ...", Summary: "manage users and their tokens", Group: userGroup(ctx)},
+		{Name: "session", Args: "list|remove ...", Summary: "list and remove sessions", Group: sessionGroup(ctx)},
+		{Name: "memory", Args: "list|remove ...", Summary: "list and remove memories", Group: memoryGroup(ctx)},
+		{Name: "message", Args: "list|show ...", Summary: "list and show messages", Group: messageGroup(ctx)},
+		exportCommand(ctx),
+		backupCommand(ctx),
 	}
-	fmt.Fprintln(w, "           [--max-memory-bytes N] [--max-memories-per-scope N]")
-	fmt.Fprintln(w, "           start the server; see agents-watercooler-mcp serve -h")
-	fmt.Fprintln(w, "       agents-watercooler-mcp user add|list|role|allow-from|rotate|remove ...  (manage users and their tokens; see agents-watercooler-mcp user -h)")
-	fmt.Fprintln(w, "       agents-watercooler-mcp session list|remove ...          (list and remove sessions; see agents-watercooler-mcp session -h)")
-	fmt.Fprintln(w, "       agents-watercooler-mcp memory list|remove ...           (list and remove memories; see agents-watercooler-mcp memory -h)")
-	fmt.Fprintln(w, "       agents-watercooler-mcp message list|show ...          (list and show messages; see agents-watercooler-mcp message -h)")
-	fmt.Fprintln(w, "       agents-watercooler-mcp export [filters] --out DIR [--format markdown] [--db FILE]  (write messages and memories as Markdown files)")
-	fmt.Fprintln(w, "       agents-watercooler-mcp backup --db FILE --out FILE  (save a standalone SQLite snapshot)")
-	fmt.Fprint(w, watercoolercli.Usage)
-	fmt.Fprintln(w, "       agents-watercooler-mcp version")
+	commands = append(commands, watercoolercli.Commands(ctx, stdin)...)
+	commands = append(commands,
+		cmdline.Command{Name: "version", Summary: "print the version", Run: runVersion},
+		cmdline.Command{Name: "--version", Hidden: true, Run: runVersion},
+		cmdline.Command{Name: "-version", Hidden: true, Run: runVersion})
+	return &cmdline.Group{Prog: "agents-watercooler-mcp", Commands: commands}
 }
 
-// parseServeFlags builds the server configuration from the command line of the serve subcommand.
-func parseServeFlags(fs *flag.FlagSet, args []string) (config.Config, error) {
+func runVersion(flags *cmdline.Flags, args []string, stdout, stderr io.Writer) int {
+	pos, code, ok := flags.Parse(args, stdout, stderr)
+	switch {
+	case !ok:
+		return code
+	case len(pos) > 0:
+		return flags.Fail(stderr, "takes no argument (got %q)", pos[0])
+	}
+	fmt.Fprintln(stdout, "agents-watercooler-mcp", version.Version)
+	return exitOK
+}
+
+func runServe(flags *cmdline.Flags, args []string, stdout, stderr io.Writer) int {
+	configure := serveFlags(flags.FlagSet)
+	pos, code, ok := flags.Parse(args, stdout, stderr)
+	switch {
+	case !ok:
+		return code
+	case len(pos) > 0:
+		return flags.Fail(stderr, "takes no argument (got %q)", pos[0])
+	}
+	cfg, err := configure()
+	if err != nil {
+		return flags.Fail(stderr, "%v", err)
+	}
+	sigs := make(chan os.Signal, 2)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	ctx, force := watchSignals(sigs)
+	if err := serve(ctx, force, cfg, nil); err != nil {
+		log.Print(err)
+		return exitFail
+	}
+	return exitOK
+}
+
+// serveFlags registers the options of the serve subcommand. The returned function builds the
+// server configuration from them after the command line has been parsed; its error is wrong usage.
+func serveFlags(fs *flag.FlagSet) func() (config.Config, error) {
 	cfg := config.Default()
 	fs.StringVar(&cfg.Listen, "listen", cfg.Listen, "TCP address to listen on; an address other than loopback needs --allow-remote")
 	fs.BoolVar(&cfg.AllowRemote, "allow-remote", false,
@@ -173,14 +166,10 @@ func parseServeFlags(fs *flag.FlagSet, args []string) (config.Config, error) {
 	fs.BoolVar(&cfg.LogConnections, "log-connections", false,
 		"write diagnostics of every MCP request to standard error: its method or tool (names only), protocol version, "+
 			"client and version, and the number of the join it belongs to")
-	if err := fs.Parse(args); err != nil {
-		return cfg, err
+	return func() (config.Config, error) {
+		applyRetentionFlags()
+		return cfg, cfg.Validate()
 	}
-	if fs.NArg() > 0 {
-		return cfg, fmt.Errorf("unexpected argument %q", fs.Arg(0))
-	}
-	applyRetentionFlags()
-	return cfg, cfg.Validate()
 }
 
 // addMemoryRetentionFlags registers the options shared by serve and memory list. The

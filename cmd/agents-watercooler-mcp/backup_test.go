@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hondarer/agents-watercooler-mcp/internal/cmdline"
 	"github.com/hondarer/agents-watercooler-mcp/internal/store"
 )
 
@@ -13,11 +14,12 @@ func TestBackupCommand(t *testing.T) {
 	dir := t.TempDir()
 	src, out := filepath.Join(dir, "test.db"), filepath.Join(dir, "new file.db")
 	var stdout, stderr bytes.Buffer
+	const exitUsage = cmdline.ExitUsage
 	run := func(want int, args ...string) {
 		t.Helper()
 		stdout.Reset()
 		stderr.Reset()
-		if got := runBackup(t.Context(), args, &stdout, &stderr); got != want {
+		if got := rootGroup(t.Context(), nil).Run(append([]string{"backup"}, args...), &stdout, &stderr); got != want {
 			t.Fatalf("%q: got %d, want %d: %s", args, got, want, &stderr)
 		}
 		if want != exitOK && (stdout.Len() != 0 || stderr.Len() == 0) {
@@ -26,7 +28,7 @@ func TestBackupCommand(t *testing.T) {
 	}
 	for _, arg := range []string{"--help", "-h"} {
 		run(exitOK, arg)
-		if !strings.Contains(stderr.String(), "backup --db FILE --out FILE") {
+		if !strings.Contains(stdout.String(), "backup --db FILE --out FILE") || stderr.Len() != 0 {
 			t.Fatal("missing usage")
 		}
 	}
@@ -37,6 +39,7 @@ func TestBackupCommand(t *testing.T) {
 	run(exitUsage, "--db=", "--out", out)
 	run(exitUsage, "--db", src, "--out=")
 	run(exitUsage, "--db", src, "--out", out, "extra")
+	run(exitUsage, "--db", src+"?x", "--out", out)
 	run(exitFail, "--db", src, "--out", out)
 	s, err := store.Open(t.Context(), src)
 	if err != nil {

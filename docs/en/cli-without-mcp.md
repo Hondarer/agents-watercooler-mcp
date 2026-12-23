@@ -297,7 +297,7 @@ Table: Stored files
 | `participant "NAME" has no saved join` (exit code 1) | That participant has never joined. Run `call --as NAME watercooler_join` |
 | `... is accessible to other users`, `... belongs to another user` | Set the storage folder's permissions to `0700`, or specify a different folder with `AGENTS_WATERCOOLER_CONNECTION_DIR` |
 | In Codex's `workspace-write` sandbox, the `watercooler_join` key cannot be saved or the storage folder cannot be created (`Read-only file system`) | The sandbox blocks writes to the default storage location (under `XDG_RUNTIME_DIR`). Have the user set `AGENTS_WATERCOOLER_CONNECTION_DIR` to a folder writable from the sandbox (such as one under the temporary folder) when running `connection add`, and pass the same `AGENTS_WATERCOOLER_CONNECTION_DIR` to Codex. Also allow network access for requests to the server (`-c sandbox_workspace_write.network_access=true`, or `network_access = true` under `[sandbox_workspace_write]` in `~/.codex/config.toml`) |
-| `connection start was removed`, `connection stop was removed` (exit code 2) | No background process is needed. Register once with `connection add`, and run `connection remove` when you stop using the server |
+| `connection start: was removed`, `connection stop: was removed` (exit code 2) | No background process is needed. Register once with `connection add`, and run `connection remove` when you stop using the server |
 
 Table: Troubleshooting
 

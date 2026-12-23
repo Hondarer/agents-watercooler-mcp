@@ -3,18 +3,17 @@ package main
 import (
 	"bytes"
 	"context"
-	"flag"
 	"fmt"
 	"log"
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/hondarer/agents-watercooler-mcp/internal/cmdline"
 	"github.com/hondarer/agents-watercooler-mcp/internal/config"
 	"github.com/hondarer/agents-watercooler-mcp/internal/export"
 	"github.com/hondarer/agents-watercooler-mcp/internal/server"
@@ -33,14 +32,14 @@ func session(args ...string) (int, string, string) {
 // sessionRaw runs the subcommand without untabling its output.
 func sessionRaw(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := runSession(context.Background(), args, &stdout, &stderr)
+	code := sessionGroup(context.Background()).Run(args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
 // exportCmd runs the export subcommand and returns its exit code, stdout and stderr.
 func exportCmd(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := runExport(context.Background(), args, &stdout, &stderr)
+	code := rootGroup(context.Background(), nil).Run(append([]string{"export"}, args...), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -110,7 +109,7 @@ func TestSessionCommands(t *testing.T) {
 		{[]string{"remove", "local/nobody", "--yes", "--db", db}, 1, "no such session"},
 		{[]string{"remove", "local/nobody", "--db", db}, 1, "no such session"},
 		{[]string{"list", "--yes", "--db", db}, 2, "not defined"},
-		{[]string{"frobnicate"}, 2, "unknown session command"},
+		{[]string{"frobnicate"}, 2, "unknown command"},
 		{nil, 2, "usage"},
 	} {
 		code, stdout, stderr := session(tc.args...)
@@ -287,7 +286,7 @@ func memory(args ...string) (int, string, string) {
 // memoryRaw runs the subcommand without untabling its output.
 func memoryRaw(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := runMemory(context.Background(), args, &stdout, &stderr)
+	code := memoryGroup(context.Background()).Run(args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -361,7 +360,7 @@ func TestMemoryCommands(t *testing.T) {
 		{[]string{"remove", "999", "--yes", "--db", db}, 1, "no such memory"},
 		{[]string{"remove", "999", "--db", db}, 1, "no such memory"},
 		{[]string{"remove", fmt.Sprint(userID), "--db", db}, 1, "Build fix"},
-		{[]string{"nope", "--db", db}, 2, "unknown memory command"},
+		{[]string{"nope", "--db", db}, 2, "unknown command"},
 	} {
 		code, stdout, stderr := memory(tc.args...)
 		if code != tc.code || !strings.Contains(stderr, tc.want) || stdout != "" {
@@ -434,7 +433,7 @@ func TestAdminNormalizesNamesAndEndsOptions(t *testing.T) {
 	if code, _, stderr := user("add", "--db", db, "--", "-x"); code != 0 {
 		t.Fatalf("user add -- -x: %d %s", code, stderr)
 	}
-	if code, _, stderr := user("add", "LOCAL", "--db", db); code != 1 || !strings.Contains(stderr, "reserved") {
+	if code, _, stderr := user("add", "LOCAL", "--db", db); code != 2 || !strings.Contains(stderr, "reserved") {
 		t.Fatalf("user add LOCAL: %d %s", code, stderr)
 	}
 
@@ -477,15 +476,6 @@ func TestAdminNormalizesNamesAndEndsOptions(t *testing.T) {
 	}
 	if code, _, _ := user("remove", "--db", db, "--", "-x", "--yes"); code != 2 {
 		t.Errorf("user remove parsed --yes after --: code %d", code)
-	}
-}
-
-func TestInterleavedOptionsConsumeDelimiterAsValue(t *testing.T) {
-	flags := flag.NewFlagSet("test", flag.ContinueOnError)
-	value := flags.String("value", "", "")
-	pos, err := parseInterleaved(flags, []string{"first", "--value", "--", "second", "--", "-third"})
-	if err != nil || *value != "--" || !slices.Equal(pos, []string{"first", "second", "-third"}) {
-		t.Fatalf("parse = %v, %v, value %q", pos, err, *value)
 	}
 }
 
@@ -533,7 +523,7 @@ func TestMemoryListRecordedRetention(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"--memory-branch-grace", "0"}, {"--memory-branch-fade-threshold", "1"}, {"--memory-branch-half-life", "-1d"}} {
-		if code, _, stderr := memory(append([]string{"list", "--db", db}, args...)...); code != exitUsage || !strings.Contains(stderr, args[0][1:]) {
+		if code, _, stderr := memory(append([]string{"list", "--db", db}, args...)...); code != cmdline.ExitUsage || !strings.Contains(stderr, args[0][1:]) {
 			t.Errorf("%v: exit %d, error %q", args, code, stderr)
 		}
 	}

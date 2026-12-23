@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -145,11 +146,8 @@ func Default() Config {
 
 // Validate rejects configurations the server cannot run safely.
 func (c Config) Validate() error {
-	if c.DBPath == "" {
-		return errors.New("--db must not be empty")
-	}
-	if strings.ContainsRune(c.DBPath, '?') {
-		return errors.New("--db must not contain '?'")
+	if err := CheckDBPath(c.DBPath); err != nil {
+		return err
 	}
 	if c.InboxWaitMax < 0 || c.InboxWaitMax > MaxInboxWaitMax {
 		return fmt.Errorf("--inbox-wait-max %s: use a duration from 0 (no waiting) to %s", c.InboxWaitMax, MaxInboxWaitMax)
@@ -190,9 +188,13 @@ func (c Config) Validate() error {
 	if c.MaxMemoriesPerScope < 1 {
 		return fmt.Errorf("--max-memories-per-scope %d: use 1 or more", c.MaxMemoriesPerScope)
 	}
-	host, _, err := net.SplitHostPort(c.Listen)
+	host, port, err := net.SplitHostPort(c.Listen)
 	if err != nil {
 		return fmt.Errorf("--listen: %w", err)
+	}
+	// A port may also be the name of a service, which only the system can look up.
+	if n, err := strconv.ParseInt(port, 10, 64); errors.Is(err, strconv.ErrRange) || err == nil && (n < 0 || n > 65535) {
+		return fmt.Errorf("--listen %s: use a port from 0 to 65535", c.Listen)
 	}
 	if !isLoopback(host) && !c.AllowRemote {
 		return fmt.Errorf("%w: --listen %s is not a loopback address, so other machines could connect over plain HTTP, "+
@@ -204,6 +206,18 @@ func (c Config) Validate() error {
 		if !validHostName(h) {
 			return fmt.Errorf("--allowed-host %q: give a host name or IP address without scheme, port or path (for example watercooler.example.com)", h)
 		}
+	}
+	return nil
+}
+
+// CheckDBPath checks the value of --db without looking at the file. The SQLite driver splits the
+// path at a '?'.
+func CheckDBPath(path string) error {
+	if path == "" {
+		return errors.New("--db must not be empty")
+	}
+	if strings.ContainsRune(path, '?') {
+		return errors.New("--db must not contain '?'")
 	}
 	return nil
 }

@@ -64,8 +64,25 @@ agents-watercooler-mcp version
 `session` and `memory` list and remove sessions and memories. `message` lists and shows messages. `export` exports messages and memories to Markdown ([Managing and Exporting Sessions, Messages, and Memories](#managing-and-exporting-sessions-messages-and-memories)).  
 `connection`, `tools`, and `call` are subcommands for using tools via shell commands alone from agents that cannot register MCP servers. For details, see [Using the CLI from agents that cannot register MCP](cli-without-mcp.md).  
 `version` prints the version to standard output and exits.  
-When no subcommand is specified, it prints usage to standard error and exits with code 2.  
 Diagnostic output is written to standard error.
+
+### Help and Exit Codes
+
+With `-h`, `-help`, or `--help`, or with `help` followed by a subcommand (for example, `agents-watercooler-mcp help user add`), the help is printed to standard output and the exit code is 0.
+
+On a usage error, the error, the usage lines, and a pointer to the help are printed to standard error and the exit code is 2. Specifying no subcommand is also a usage error.
+
+| Exit code | Meaning | Examples |
+| --- | --- | --- |
+| 0 | Success | The command completed, or the requested help was shown |
+| 1 | A failure found while running | A missing target, a missing database file, a deletion without `--yes`, a port in use |
+| 2 | An error that the command line alone shows | An unknown subcommand or option, an extra argument, a value out of range, an unusable name, a `--db` path containing `?` |
+
+Table: Exit codes
+
+For the exit codes of `connection`, `tools`, and `call`, see [Using the CLI from agents that cannot register MCP](cli-without-mcp.md).
+
+`help` written as an argument of a nested subcommand, as in `user add help`, is a value (here, the user name), not a request for help.
 
 ### Options
 
@@ -161,7 +178,7 @@ agents-watercooler-mcp user remove <NAME> --yes [--db FILE]
 | Command | Behavior | Output |
 |---|---|---|
 | `user add` | Creates a user and issues a token. Fails if the name already exists. Creates the database file if it does not exist. With `--admin`, creates the user with role `admin`; otherwise role `member`. With `--expires-in`, sets an expiration time on the token. | On standard output, one line containing only the token. On standard error, a notice that the token is shown only once, registration instructions, and the expiration timestamp (UTC in RFC 3339) or that it does not expire |
-| `user role` | Changes the role to `admin` or `member`. `local` cannot be targeted (exit code 1). Succeeds even if the user already has that role. | On standard output, one line with the user name and new role |
+| `user role` | Changes the role to `admin` or `member`. `local` cannot be targeted (exit code 2). Succeeds even if the user already has that role. | On standard output, one line with the user name and new role |
 | `user allow-from` | Replaces the allowed source addresses with the specified set of values. `--any` removes the restriction. Values and `--any` cannot be combined, and omitting both is a syntax error. `local` cannot be targeted. | On standard output, one line with the user name and the new allowlist in canonical form (`any` when the restriction is removed) |
 | `user list` | Lists users. | A header row (`NAME`, `ROLE`, `CREATED`, `SESSIONS`, `LAST_USED`, `EXPIRES`, `ALLOW_FROM`) followed by rows with name, role (`admin` or `member`), creation timestamp, session count, last used timestamp, token expiration timestamp, and allowed source addresses (columns aligned with two or more spaces; timestamps in RFC 3339 UTC; `-` when absent). `ALLOW_FROM` is comma-separated in canonical form, or `-` when unrestricted. Tokens and hashes are not shown. |
 | `user rotate` | Issues a new token and invalidates the old one. The user and their data remain. With `--expires-in`, sets an expiration time on the new token; the previous token's expiration is not carried over. | Same as `user add` |
@@ -175,11 +192,11 @@ Table: User management commands
 - To handle a name starting with `-`, put options first and place the name after `--` (for example, `agents-watercooler-mcp user add -- -x`).
 - `LAST_USED` is the later of the last request authenticated with that user's token and the last used timestamp of any of that user's sessions. Requests that do not call `watercooler_join` are included. If neither exists, it is `-`. For `local`, it is determined solely by session last used timestamps.
 - `EXPIRES` is the expiration timestamp, or `-` for non-expiring tokens and `local`.
-- Allowed address values are IPv4 or IPv6 addresses (`192.168.10.5`, `::1`) or CIDRs (`192.168.10.0/24`, `fd00::/8`). Plain addresses are stored as full-length CIDRs (`/32`, `/128`). Before saving, values are normalized to canonical form (network address, lowercase) and deduplicated. At most 64 entries are allowed per user; exceeding 64 exits with code 1. Values that cannot be parsed as an address or CIDR exit with code 2.
+- Allowed address values are IPv4 or IPv6 addresses (`192.168.10.5`, `::1`) or CIDRs (`192.168.10.0/24`, `fd00::/8`). Plain addresses are stored as full-length CIDRs (`/32`, `/128`). Before saving, values are normalized to canonical form (network address, lowercase) and deduplicated. At most 64 entries are allowed per user. Exceeding 64, and values that cannot be parsed as an address or CIDR, exit with code 2.
 - IPv4-mapped IPv6 addresses (`::ffff:192.168.10.5`) are stored as IPv4, and source addresses are matched as IPv4 as well. CIDRs entirely within the mapped range, such as `::ffff:0:0/96`, are also converted to IPv4 CIDRs (`::ffff:0:0/96` becomes `0.0.0.0/0`). IPv6 CIDRs shorter than `::ffff:0:0/96` that only partially overlap the mapped range are invalid, as are addresses with a zone (`fe80::1%eth0`).
 - `user allow-from` replaces the entire list. `--any` clears the list and removes the restriction. The list printed to standard output is in canonical form, or `any` when the restriction is removed. In `user list`, `ALLOW_FROM` is `-` when unrestricted.
 
-Exit codes are 0 on success, 1 on failures such as a missing target, invalid name, missing database file (except `add`), or more than 64 allowed entries, and 2 on syntax errors. Values that cannot be parsed as an address or CIDR are syntax errors. This check runs after validating the user name and before opening the database. If the name is `local`, the reserved-name failure (1) takes precedence even if an address is invalid. On syntax errors, usage is printed to standard error; when exceeding 64 entries, usage is not printed.
+Exit codes are 0 on success, 1 on failures such as a missing target or a missing database file (except `add`), and 2 on usage errors ([Help and Exit Codes](#help-and-exit-codes)). Unusable names, the reserved name `local`, and errors in the allowed entries (values that cannot be parsed as an address or CIDR, or more than 64 entries) are usage errors. These checks run before opening the database. If both the name and the allowed entries are wrong, the error of the name is shown.
 
 | Item | Rule |
 |---|---|
@@ -239,7 +256,7 @@ Filters used with `message list` and `export` have the same meaning. When multip
 Table: Filter meanings
 
 - `--user` normalizes the name using the user name rules and matches against stored names. Specifying a deleted user's name is allowed and does not produce an error. Because deleting a user removes their sessions, messages sent by those sessions, and deliveries to that user, only `repository`, `branch`, and `shared` memories where that user remains recorded as author match.
-- Specifying `--scope-id` without `--scope` (including in `memory list`), malformed timestamps, or invalid `--scope` or `--state` values are usage errors (exit code 2).
+- Specifying `--scope-id` without `--scope` (including in `memory list`), malformed timestamps, invalid `--scope` or `--state` values, or an unusable name in `--user` are usage errors (exit code 2).
 - When passing a positional name or address starting with `-` (such as in `session remove`), write options first and pass the positional argument after `--`.
 - Counts printed by administrative commands use the English singular for 1 (`1 session`, `2 sessions`).
 - Tool calls passing the session key of a deleted session receive an error indicating that the session was deleted ([Session Key and Determining the Caller](#session-key-and-how-the-caller-is-determined)).
@@ -275,7 +292,7 @@ Because the `shared` scope has no identifier, no identifier is appended to its f
 - Startup and database administration commands initialize empty databases directly at schema version 11 when creation is allowed. The supported range runs from 11 through the latest embedded version (11). Versions outside that range are neither migrated nor reinitialized. `backup` accepts the same range and never initializes or migrates the source.
 - `--out` must name a new file in an existing directory. The command leaves parent directory creation and permissions to the administrator. It rejects the input path, existing outputs and conflicts with SQLite sidecars (`-wal`, `-shm`, `-journal`).
 - Backup checks the temporary copy’s version and table layout, requires a single `ok` from `integrity_check` and no violations from `foreign_key_check`. The destination must support hard links to publish the closed file without overwriting concurrent output. Do not restore from temporary directories left after forced termination.
-- Exit codes are 0 for completion (reported on standard output) and `-h` / `--help`, 1 for runtime or verification errors, and 2 for missing or empty required arguments, unknown options or extra positional arguments. Errors go to standard error.
+- Exit codes are 0 for completion (reported on standard output) and `-h` / `--help`, 1 for runtime or verification errors, and 2 for missing or empty required arguments, a `--db` path containing `?`, unknown options, or extra positional arguments. Errors go to standard error.
 
 See [recovery steps and precautions](user-guide.md#database-backup) and [verified scope](user-guide.md#verified-scope).
 

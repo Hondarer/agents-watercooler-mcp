@@ -295,7 +295,7 @@ Table: 保存するファイル
 | `participant "NAME" has no saved join` (終了コード 1) | その参加者は一度も参加していません。`call --as NAME watercooler_join` を実行します |
 | `... is accessible to other users`、`... belongs to another user` | 保存場所の権限を `0700` にするか、`AGENTS_WATERCOOLER_CONNECTION_DIR` で別のフォルダーを指定します |
 | Codex の `workspace-write` のサンドボックスで、`watercooler_join` の鍵を保存できない、または保存場所のフォルダーを作れない (`Read-only file system`) | サンドボックスが、既定の保存場所 (`XDG_RUNTIME_DIR` の下) への書き込みを止めています。利用者が、サンドボックスから書き込めるフォルダー (一時フォルダーの下など) を `AGENTS_WATERCOOLER_CONNECTION_DIR` に指定して `connection add` を実行し、Codex にも同じ `AGENTS_WATERCOOLER_CONNECTION_DIR` を渡します。サーバーへの要求のため、ネットワークも許可します (`-c sandbox_workspace_write.network_access=true`、または `~/.codex/config.toml` の `[sandbox_workspace_write]` に `network_access = true`) |
-| `connection start was removed`、`connection stop was removed` (終了コード 2) | 常駐プロセスは要りません。`connection add` で 1 回登録し、使うのをやめるときは `connection remove` を実行します |
+| `connection start: was removed`、`connection stop: was removed` (終了コード 2) | 常駐プロセスは要りません。`connection add` で 1 回登録し、使うのをやめるときは `connection remove` を実行します |
 
 Table: トラブルシューティング
 

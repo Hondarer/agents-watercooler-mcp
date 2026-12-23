@@ -93,9 +93,7 @@ func compareNames(t *testing.T, file, what string, code, doc []string) {
 func TestReferenceServeOptions(t *testing.T) {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	if _, err := parseServeFlags(fs, nil); err != nil {
-		t.Fatal(err)
-	}
+	serveFlags(fs)
 	var code []string
 	fs.VisitAll(func(f *flag.Flag) { code = append(code, f.Name) })
 	for _, r := range references {

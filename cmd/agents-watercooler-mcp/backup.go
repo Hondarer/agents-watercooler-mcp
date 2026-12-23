@@ -2,32 +2,38 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
 
+	"github.com/hondarer/agents-watercooler-mcp/internal/cmdline"
+	"github.com/hondarer/agents-watercooler-mcp/internal/config"
 	"github.com/hondarer/agents-watercooler-mcp/internal/store"
 )
 
-func runBackup(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("agents-watercooler-mcp backup", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	flags.Usage = func() {
-		fmt.Fprintln(stderr, "usage: agents-watercooler-mcp backup --db FILE --out FILE")
-		fmt.Fprintln(stderr, "Save a verified SQLite snapshot without stopping the server or migrating the source.")
-		flags.PrintDefaults()
+func backupCommand(ctx context.Context) cmdline.Command {
+	return cmdline.Command{
+		Name:    "backup",
+		Args:    "--db FILE --out FILE",
+		Summary: "save a verified SQLite snapshot",
+		Details: "It neither stops the server nor migrates the source.",
+		Run:     runner(ctx, "backup", runBackup),
 	}
+}
+
+func runBackup(ctx context.Context, _ string, flags *cmdline.Flags, args []string, stdout, stderr io.Writer) int {
 	db := flags.String("db", "", "existing agents-watercooler-mcp database (required)")
 	out := flags.String("out", "", "new file in an existing directory (required; never overwritten)")
-	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
-		return exitOK
-	} else if err != nil {
-		return exitUsage
+	pos, code, ok := flags.Parse(args, stdout, stderr)
+	switch {
+	case !ok:
+		return code
+	case len(pos) != 0:
+		return flags.Fail(stderr, "takes no argument (got %q)", pos[0])
+	case *db == "" || *out == "":
+		return flags.Fail(stderr, "needs --db FILE and --out FILE")
 	}
-	if flags.NArg() != 0 || *db == "" || *out == "" {
-		flags.Usage()
-		return exitUsage
+	if err := config.CheckDBPath(*db); err != nil {
+		return flags.Fail(stderr, "%v", err)
 	}
 	if err := store.Backup(ctx, *db, *out); err != nil {
 		fmt.Fprintf(stderr, "agents-watercooler-mcp backup: %v\n", err)

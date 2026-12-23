@@ -31,7 +31,11 @@ import (
 func parse(args ...string) (config.Config, error) {
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	return parseServeFlags(fs, args)
+	configure := serveFlags(fs)
+	if err := fs.Parse(args); err != nil {
+		return config.Config{}, err
+	}
+	return configure()
 }
 
 func TestParseServeFlags(t *testing.T) {
@@ -119,7 +123,7 @@ func TestParseServeFlags(t *testing.T) {
 		}
 	}
 
-	for _, args := range [][]string{{"--listen", "0.0.0.0:7788"}, {"--db", ""}, {"--allowed-host", "x:1"}, {"extra"}, {"--unknown"},
+	for _, args := range [][]string{{"--listen", "0.0.0.0:7788"}, {"--db", ""}, {"--allowed-host", "x:1"}, {"--unknown"},
 		{"--inbox-wait-max", "11m"}, {"--inbox-wait-max", "-1s"}, {"--inbox-wait-max", "60"},
 		{"--connection-idle", "-1s"}, {"--connection-idle", "x"}, {"--expire-after", "-1d"}, {"--retain-for", "1w"}, {"--session-idle", "x"}, {"--cleanup-interval", "999ms"}, {"--cleanup-interval", "0"},
 		{"--max-body-bytes", "0"}, {"--max-body-bytes", "1048577"}, {"--max-unread", "0"}, {"--max-sessions-per-user", "0"}, {"--max-unread", "x"}} {
