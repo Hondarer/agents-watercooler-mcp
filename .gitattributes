@@ -1,0 +1,12 @@
+# Text files use LF on every OS (see AGENTS.md). Scripts are listed explicitly so that they never
+# depend on Git's content detection.
+* text=auto eol=lf
+*.go text eol=lf
+*.md text eol=lf
+*.sql text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
