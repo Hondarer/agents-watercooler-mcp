@@ -95,10 +95,10 @@ Table: Verified scope
 
 | Item | Status | Method and environment |
 |---|---|---|
-| Build information of all six executables, compared with the published assets | Verified | `v20261212.0.0` |
-| Running `version` of the amd64 executables | Verified | Real machine. `v20261212.0.0`. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) |
-| Build information of a Windows release candidate and checks with a temporary DB | Verified | `rc-b8f65cf2b8ae`. Go 1.27.4 |
-| Attaching the assets and the build provenance by the workflow when a release is published | Unverified | |
+| Build information of all six executables, compared with the published assets | Verified | `v20261223.0.0`. Go 1.27.5 |
+| Running `version` of the amd64 executables and checks with a temporary DB | Verified | Real machine. `v20261223.0.0`. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) |
+| Build information of the amd64 release candidates for Windows and Linux and checks with a temporary DB | Verified | Real machine. `rc-ac2fa67de314`. Go 1.27.5 |
+| Attaching the assets and the build provenance by the workflow when a release is published | Verified | GitHub Actions. `v20261223.0.0`. All six executables checked with `gh attestation verify` |
 | The complete Bash sequence as written, and upgrading a live trial to a final release | Unverified | |
 | Windows and Linux arm64 hardware | Unverified | |
 | macOS hardware | - | Because no macOS hardware is available, covered only by desk check and automated tests (`macos-latest` in CI) |
