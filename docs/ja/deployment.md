@@ -1,6 +1,9 @@
 # Git から Windows と WSL の運用環境を構築する
 
-[配置ツール](../../scripts/operations/deploy.py) は Windows に常用サーバーを 1 台置き、Windows と WSL 2 の両方から利用するためのスクリプトを配置します。開発用の作業ツリーを切り替えても、配置済みのコピーで起動できます。[手動で接続する手順](windows-wsl.md) とは別の構成例です。同じポートに手動サーバーを起動したままにしないでください。
+[配置ツール](../../scripts/operations/deploy.py) は Windows に常用サーバーを 1 台置き、Windows と WSL 2 の両方から利用するためのスクリプトを配置します。  
+開発用の作業ツリーを切り替えても、配置済みのコピーで起動できます。  
+[手動で接続する手順](windows-wsl.md) とは別の構成例です。  
+同じポートに手動サーバーを起動したままにしないでください。
 
 Table: 復元の目的と必要なもの
 
@@ -12,9 +15,14 @@ Table: 復元の目的と必要なもの
 
 ## 配置の準備
 
-Windows 11 x64、PowerShell 7、Windows の Python 3.12 以上 (`python.exe` と同じ場所の `pythonw.exe` が必要)、WSL 2 NAT の Linux x86_64、WSL の Python 3.11 以上、`ip`、`wslinfo` を使います。各 CLI のインストールとサインインは各 OS で行います。この構成のタスク名と受信規則名はマシン内で一意にします。常用環境は 1 組です。
+Windows 11 x64、PowerShell 7、Windows の Python 3.12 以上 (`python.exe` と同じ場所の `pythonw.exe` が必要)、WSL 2 NAT の Linux x86_64、WSL の Python 3.11 以上、`ip`、`wslinfo` を使います。  
+各 CLI のインストールとサインインは各 OS で行います。  
+この構成のタスク名と受信規則名はマシン内で一意にします。  
+常用環境は 1 組です。
 
-リポジトリのルートで、[検証した配布物](release.md) の Windows amd64 と Linux amd64 を使うか、次の例で同じソースから両方を作ります。例は Go 1.26 以上と Git を使い、新しい PowerShell で実行します。ダウンロードした場合は、下の計算結果を信頼できる配布元の値と照合してから続けます。
+リポジトリのルートで、[検証した配布物](release.md) の Windows amd64 と Linux amd64 を使うか、次の例で同じソースから両方を作ります。  
+例は Go 1.26 以上と Git を使い、新しい PowerShell で実行します。  
+ダウンロードした場合は、下の計算結果を信頼できる配布元の値と照合してから続けます。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -31,7 +39,10 @@ if ($LASTEXITCODE) { throw 'Linux build failed' }
 Remove-Item Env:GOOS,Env:GOARCH,Env:CGO_ENABLED
 ```
 
-`wsl.exe --list --quiet` で対象の名前を確認します。ポートと保存世代数は初回に決めます。以下は既定値です。`--disposable` は明示的に破棄可能な試行環境だけで指定します。
+`wsl.exe --list --quiet` で対象の名前を確認します。  
+ポートと保存世代数は初回に決めます。  
+以下は既定値です。  
+`--disposable` は明示的に破棄可能な試行環境だけで指定します。
 
 ```powershell
 $win = 'dist/agents-watercooler-mcp-windows-amd64.exe'
@@ -48,11 +59,15 @@ if ($LASTEXITCODE) { throw 'Test failed' }
 python -B $deploy @site
 ```
 
-`--test` は一時領域で Windows 側の配置・修復とループバックでの検証を行います。引数末尾の `--test` を外すと実際の配置先との比較だけを行います。競合時は所有者と差分を確認します。既存ファイルを強制的に取り込む操作はありません。
+`--test` は一時領域で Windows 側の配置・修復とループバックでの検証を行います。  
+引数末尾の `--test` を外すと実際の配置先との比較だけを行います。  
+競合時は所有者と差分を確認します。  
+既存ファイルを強制的に取り込む操作はありません。
 
 ## 配置と初回起動
 
-通常権限で次の行を順番に実行します。各行の終了コードが 0 であることを確認し、失敗したら次に進まず原因を調べてください。
+通常権限で次の行を順番に実行します。  
+各行の終了コードが 0 であることを確認し、失敗したら次に進まず原因を調べてください。
 
 ```powershell
 python -B $deploy @site --apply
@@ -72,7 +87,10 @@ $wc = Join-Path $root 'ops/wc.ps1'
 
 ## エージェントを選ぶ
 
-`launch <agent> <target>` で、`codex`、`claude`、`agy`、`grok`、`kiro-cli`、`copilot` のいずれかと、`production`、`local`、`cross` のいずれかを必ず指定します。`--check` を外して対話を始めます。Codex は専用 MCP プロファイルが既定です。`--companion` で他の 5 種と同じ [付属 CLI 経由](agent-sessions.md) に切り替えます。
+`launch <agent> <target>` で、`codex`、`claude`、`agy`、`grok`、`kiro-cli`、`copilot` のいずれかと、`production`、`local`、`cross` のいずれかを必ず指定します。  
+`--check` を外して対話を始めます。  
+Codex は専用 MCP プロファイルが既定です。  
+`--companion` で他の 5 種と同じ [付属 CLI 経由](agent-sessions.md) に切り替えます。
 
 ```powershell
 & $wc launch codex production --check
@@ -84,13 +102,21 @@ python3 "$HOME/.config/agents-watercooler-mcp/launch.py" codex production --chec
 python3 "$HOME/.config/agents-watercooler-mcp/launch.py" grok production --check
 ```
 
-`local` は各 OS のループバック開発用です。Windows は `$root/develop/server.exe`、WSL はホーム配下の `.local/share/agents-watercooler-mcp/develop/server` に開発ビルドを置き、各ディレクトリの `local.db` と指定した開発ポートで手動起動します。この管理例の local はトークンなしです。[トークン付きの独立した開発例](multi-instance-development.md) と区別してください。
+`local` は各 OS のループバック開発用です。  
+Windows は `$root/develop/server.exe`、WSL はホーム配下の `.local/share/agents-watercooler-mcp/develop/server` に開発ビルドを置き、各ディレクトリの `local.db` と指定した開発ポートで手動起動します。  
+この管理例の local はトークンなしです。  
+[トークン付きの独立した開発例](multi-instance-development.md) と区別してください。
 
-`cross` は両 OS から Windows develop を試す場合に限ります。Windows develop を停止してから `& $wc cross-on` を実行し、専用の受信規則と認証情報を用意します。開発版を `serve --listen 0.0.0.0:18781 --allow-remote --db <develop内のcross.dbの絶対パス>` で起動します。終了時は開発版を止め、`& $wc cross-off` で規則を外してトークンを失効させます。中断時も `cross.json` があれば片付けを確認します。
+`cross` は両 OS から Windows develop を試す場合に限ります。  
+Windows develop を停止してから `& $wc cross-on` を実行し、専用の受信規則と認証情報を用意します。  
+開発版を `serve --listen 0.0.0.0:18781 --allow-remote --db <develop内のcross.dbの絶対パス>` で起動します。  
+終了時は開発版を止め、`& $wc cross-off` で規則を外してトークンを失効させます。  
+中断時も `cross.json` があれば片付けを確認します。
 
 ## 修復・保守
 
-既存の `deployment.json` が残っていれば、バイナリの再取得なしでスクリプトを復元できます。Git の信頼する版を選んでから実行します。
+既存の `deployment.json` が残っていれば、バイナリの再取得なしでスクリプトを復元できます。  
+Git の信頼する版を選んでから実行します。
 
 ```powershell
 python -B scripts/operations/deploy.py --repair
@@ -99,7 +125,10 @@ python -B scripts/operations/deploy.py --repair --apply
 & $wc status
 ```
 
-`sync` は記録済みの経路を使い、WSL ランチャー、専用プロファイルと WSL 用トークンを同期します。接続先以外の Codex 設定は保持します。NAT 変更時は `nat` と `nat apply` を使い、両 OS で再確認します。実行中の監視プロセスは再起動まで元のコードで動きます。
+`sync` は記録済みの経路を使い、WSL ランチャー、専用プロファイルと WSL 用トークンを同期します。  
+接続先以外の Codex 設定は保持します。  
+NAT 変更時は `nat` と `nat apply` を使い、両 OS で再確認します。  
+実行中の監視プロセスは再起動まで元のコードで動きます。
 
 Table: 操作の条件と効果
 
@@ -111,7 +140,10 @@ Table: 操作の条件と効果
 | `restore <name>` | 日次または更新前のフォルダー名を再入力して復旧。保存後の変更は失われる |
 | `reset` | 破棄可能な初期版の試行だけ。明示確認後に常用 DB、秘密、保存、タスク、専用設定を削除 |
 
-[運用と復旧](operations.md) の注意点を確認してください。配置台帳の設定と初期版のハッシュは固定です。バイナリが欠けた場合は初回と同じ引数で再配置します。台帳と設定が両方失われた場合、Git から手順は復元できますが、以前の端末固有値、秘密や DB は復元できません。
+[運用と復旧](operations.md) の注意点を確認してください。  
+配置台帳の設定と初期版のハッシュは固定です。  
+バイナリが欠けた場合は初回と同じ引数で再配置します。  
+台帳と設定が両方失われた場合、Git から手順は復元できますが、以前の端末固有値、秘密や DB は復元できません。
 
 ## 検証済みの範囲
 

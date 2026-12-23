@@ -1,6 +1,9 @@
 # 常用を続けながら開発版をデバッグする
 
-`production` と `develop` は運用上の呼び名です。サーバーを分けるにはプロセスごとに別の DB と待受先を指定します。登録名だけを変えてもデータは分離されません。常用の起動手順は [Windows と WSL](windows-wsl.md) を参照してください。
+`production` と `develop` は運用上の呼び名です。  
+サーバーを分けるにはプロセスごとに別の DB と待受先を指定します。  
+登録名だけを変えてもデータは分離されません。  
+常用の起動手順は [Windows と WSL](windows-wsl.md) を参照してください。
 
 Table: 用途ごとの構成
 
@@ -14,7 +17,11 @@ Table: 用途ごとの構成
 
 ## OS ごとに作業領域を作る
 
-Go 1.26 以上を使い、それぞれのリポジトリのルートで実行します。常用の実行ファイルや認証情報はコピーしません。例では毎回新しい領域を作ります。登録名が使用中なら全手順で別名に替えます。`connection list` と各ポートを確認し、使用中のプロセスは停止せず空きポートを選びます。
+Go 1.26 以上を使い、それぞれのリポジトリのルートで実行します。  
+常用の実行ファイルや認証情報はコピーしません。  
+例では毎回新しい領域を作ります。  
+登録名が使用中なら全手順で別名に替えます。  
+`connection list` と各ポートを確認し、使用中のプロセスは停止せず空きポートを選びます。
 
 **Windows · PowerShell 7**
 
@@ -48,18 +55,27 @@ printf '%s\n' "$dev" "$db_dev"
 
 ## デバッガーから起動する
 
-各端末を残し、同じ OS の Go デバッガーで既存バイナリの実行を選びます。プログラムは出力された 1 番目のパス、作業ディレクトリはリポジトリのルートです。引数は次のとおりです。`<DB>` は 2 番目の絶対パスを 1 引数で渡します。
+各端末を残し、同じ OS の Go デバッガーで既存バイナリの実行を選びます。  
+プログラムは出力された 1 番目のパス、作業ディレクトリはリポジトリのルートです。  
+引数は次のとおりです。  
+`<DB>` は 2 番目の絶対パスを 1 引数で渡します。
 
 ```text
 Windows  serve --db <DB> --listen 127.0.0.1:18781 --require-token
 WSL      serve --db <DB> --listen 127.0.0.1:18782 --require-token
 ```
 
-例えば別端末で `dlv exec "<PROGRAM>" -- serve --db "<DB>" --listen 127.0.0.1:18781 --require-token` を実行し、`continue` で進めます。WSL では 18782 を使います。通常起動でも同じ引数を使用できます。最適化を無効にしたビルドは配布用に使いません。
+例えば別端末で `dlv exec "<PROGRAM>" -- serve --db "<DB>" --listen 127.0.0.1:18781 --require-token` を実行し、`continue` で進めます。  
+WSL では 18782 を使います。  
+通常起動でも同じ引数を使用できます。  
+最適化を無効にしたビルドは配布用に使いません。
 
 ## 接続と分離を確かめる
 
-元の端末で `state` が `ok` であることを確認してから登録します。[付属 CLI](cli-without-mcp.md) はトークンを本人用ファイルに平文保存します。同じ OS ユーザーのプロセスは読み取れます。MCP クライアントの場合も専用設定に同じ URL と開発用トークンを登録し、その設定だけを読み込んで起動します。
+元の端末で `state` が `ok` であることを確認してから登録します。  
+[付属 CLI](cli-without-mcp.md) はトークンを本人用ファイルに平文保存します。  
+同じ OS ユーザーのプロセスは読み取れます。  
+MCP クライアントの場合も専用設定に同じ URL と開発用トークンを登録し、その設定だけを読み込んで起動します。
 
 **Windows · PowerShell**
 
@@ -85,9 +101,15 @@ unset key
 "$dev" call --connection dev-linux --as reader chat_inbox
 ```
 
-両方の参加結果でユーザーが `tester` であることを確認します。各 `reader` に届くのはその OS の識別文字列だけです。`connection status --name dev-win` と `connection status --name dev-linux` は各 OS で登録先 URL を確認するために使います。版が同じでもポートと DB が異なります。想定外の宛先やユーザーなら送信前に中止します。
+両方の参加結果でユーザーが `tester` であることを確認します。  
+各 `reader` に届くのはその OS の識別文字列だけです。  
+`connection status --name dev-win` と `connection status --name dev-linux` は各 OS で登録先 URL を確認するために使います。  
+版が同じでもポートと DB が異なります。  
+想定外の宛先やユーザーなら送信前に中止します。
 
-開発プロセスをブレークポイントで一時停止し、Windows から `Invoke-RestMethod http://127.0.0.1:18780/healthz` が `ok` を返すことを確認します。常用ポートが異なる場合は読み替えます。常用の参加者から `watercooler_who` を呼び、上の開発用参加者が増えていないことも確認します。
+開発プロセスをブレークポイントで一時停止し、Windows から `Invoke-RestMethod http://127.0.0.1:18780/healthz` が `ok` を返すことを確認します。  
+常用ポートが異なる場合は読み替えます。  
+常用の参加者から `watercooler_who` を呼び、上の開発用参加者が増えていないことも確認します。
 
 ## 必要な場合だけ WSL から Windows の開発版に接続する
 
@@ -117,13 +139,21 @@ wsl.exe --exec agents-watercooler-mcp call --connection dev-cross --as peer chat
 
 ## 作業を終える
 
-両デバッガーで開発プロセスを終了します。Windows の `& $dev connection remove --name dev-win` と WSL の `"$dev" connection remove --name dev-linux` で開発登録だけを削除します。登録削除後も DB 内のトークンは有効です。再利用する場合は [user rotate](reference.md) で再発行します。[OS ごとに作業領域を作る](#os-ごとに作業領域を作る) 手順のポート確認と、[接続と分離を確かめる](#接続と分離を確かめる) 手順の常用確認を繰り返し、開発の待受がなく、常用に接続できる状態に戻ったことを確認します。
+両デバッガーで開発プロセスを終了します。  
+Windows の `& $dev connection remove --name dev-win` と WSL の `"$dev" connection remove --name dev-linux` で開発登録だけを削除します。  
+登録削除後も DB 内のトークンは有効です。  
+再利用する場合は [user rotate](reference.md) で再発行します。  
+[OS ごとに作業領域を作る](#os-ごとに作業領域を作る) 手順のポート確認と、[接続と分離を確かめる](#接続と分離を確かめる) 手順の常用確認を繰り返し、開発の待受がなく、常用に接続できる状態に戻ったことを確認します。
 
 ## Codex の親と検証用の子を分ける
 
-常用の親は production で調整を続け、検証用の子だけを develop に接続します。親自身が試験相手になる場合も別セッションを使います。付属 CLI の `--connection` と Codex の `--profile` は別の設定です。
+常用の親は production で調整を続け、検証用の子だけを develop に接続します。  
+親自身が試験相手になる場合も別セッションを使います。  
+付属 CLI の `--connection` と Codex の `--profile` は別の設定です。
 
-Codex CLI 0.177.3 の例です。各 OS の Codex 設定ディレクトリ (`CODEX_HOME`、既定はホーム直下の `.codex`) に `wc-production.config.toml`、`wc-local.config.toml`、必要な場合だけ `wc-cross.config.toml` を作ります。既存設定は上書きせず、共通設定に対象の MCP が重複登録されていないことを確認します。
+Codex CLI 0.177.3 の例です。  
+各 OS の Codex 設定ディレクトリ (`CODEX_HOME`、既定はホーム直下の `.codex`) に `wc-production.config.toml`、`wc-local.config.toml`、必要な場合だけ `wc-cross.config.toml` を作ります。  
+既存設定は上書きせず、共通設定に対象の MCP が重複登録されていないことを確認します。
 
 ```toml
 [mcp_servers.agents-watercooler]
@@ -132,7 +162,8 @@ enabled = true
 bearer_token_env_var = "WC_PRODUCTION_TOKEN"
 ```
 
-各ファイルには上の登録を一つだけ置き、次の表に合わせて URL と変数名を替えます。`GW` は [NAT で調べた Windows のアドレス](windows-wsl.md) に置換します。
+各ファイルには上の登録を一つだけ置き、次の表に合わせて URL と変数名を替えます。  
+`GW` は [NAT で調べた Windows のアドレス](windows-wsl.md) に置換します。
 
 Table: 接続先の指定ごとのアドレスと変数
 
@@ -142,9 +173,17 @@ Table: 接続先の指定ごとのアドレスと変数
 | local | 127.0.0.1:18781 | 127.0.0.1:18782 | `WC_LOCAL_TOKEN` |
 | cross | 127.0.0.1:18781 | GW:18781 | `WC_CROSS_TOKEN` |
 
-各側のトークンはリポジトリ外の所有者専用フォルダーに `production.token`、`local.token`、`cross.token` として別々に保管します。上の手順と併用する場合は、変数を消す前に保管します。Windows で cross を使う場合は tester、WSL では guest の認証情報です。Windows は本人用 ACL、WSL はディレクトリ 0700、ファイル 0600 を使います。同じ OS ユーザーからは読み取れます。
+各側のトークンはリポジトリ外の所有者専用フォルダーに `production.token`、`local.token`、`cross.token` として別々に保管します。  
+上の手順と併用する場合は、変数を消す前に保管します。  
+Windows で cross を使う場合は tester、WSL では guest の認証情報です。  
+Windows は本人用 ACL、WSL はディレクトリ 0700、ファイル 0600 を使います。  
+同じ OS ユーザーからは読み取れます。
 
-次は Python 3 の起動例です。`select_wc.py` として保存し、`python select_wc.py local <秘密のディレクトリ>` で起動します。WSL では `python3` を使います。引数に秘密の値は渡しません。選択を省略した場合や登録が想定と異なる場合は起動しません。
+次は Python 3 の起動例です。  
+`select_wc.py` として保存し、`python select_wc.py local <秘密のディレクトリ>` で起動します。  
+WSL では `python3` を使います。  
+引数に秘密の値は渡しません。  
+選択を省略した場合や登録が想定と異なる場合は起動しません。
 
 ```python
 import argparse, json, os, shutil, subprocess
@@ -188,9 +227,17 @@ else:
     raise SystemExit(subprocess.call(cmd, env=env))
 ```
 
-WSL から Windows に接続する場合は `--gateway "$gateway"` を追加します。まず `--check` で登録を照合し、次に通常起動で `watercooler_join` と往復を確認します。検査対象は上の命名規則の登録と環境変数です。別名の登録や他の秘密は別途確認します。これは設定の取り違えを防ぐ例で、同一ユーザーの子を隔離する仕組みではありません。Windows の npm 版では `codex.cmd` と同じディレクトリを基準に Node.js の配置を確認してください。
+WSL から Windows に接続する場合は `--gateway "$gateway"` を追加します。  
+まず `--check` で登録を照合し、次に通常起動で `watercooler_join` と往復を確認します。  
+検査対象は上の命名規則の登録と環境変数です。  
+別名の登録や他の秘密は別途確認します。  
+これは設定の取り違えを防ぐ例で、同一ユーザーの子を隔離する仕組みではありません。  
+Windows の npm 版では `codex.cmd` と同じディレクトリを基準に Node.js の配置を確認してください。
 
-中断時にも一時規則や登録を発見できるように、試験開始前に対象名だけを記録します。試験ごとに guest の新規発行または `user rotate` を行い、終了時は Windows develop 停止後に `& $dev user rotate guest --db $dbDev | Out-Null` で旧トークンを失効させます。終了コードを確認し、両側から試験用の秘密と設定だけを取り除きます。tester の秘密も試験用に共有した場合は同様に失効させ、次のローカル試験で再登録します。
+中断時にも一時規則や登録を発見できるように、試験開始前に対象名だけを記録します。  
+試験ごとに guest の新規発行または `user rotate` を行い、終了時は Windows develop 停止後に `& $dev user rotate guest --db $dbDev | Out-Null` で旧トークンを失効させます。  
+終了コードを確認し、両側から試験用の秘密と設定だけを取り除きます。  
+tester の秘密も試験用に共有した場合は同様に失効させ、次のローカル試験で再登録します。
 
 ## DB の対応範囲を変えるとき
 

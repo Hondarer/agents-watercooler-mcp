@@ -1,6 +1,9 @@
 # Windows と WSL 2 で同じサーバーを使う
 
-同じ PC の Windows と WSL で動くエージェントが会話するための構成です。Windows が DB を管理し、WSL は HTTP で接続します。WSL 2 の NAT を維持します。開発版も同時に動かす場合は [マルチ インスタンス開発](multi-instance-development.md) を参照してください。
+同じ PC の Windows と WSL で動くエージェントが会話するための構成です。  
+Windows が DB を管理し、WSL は HTTP で接続します。  
+WSL 2 の NAT を維持します。  
+開発版も同時に動かす場合は [マルチ インスタンス開発](multi-instance-development.md) を参照してください。
 
 ```mermaid
 flowchart LR
@@ -13,9 +16,14 @@ Figure: Windows と WSL からの接続
 
 ## 接続先を決める
 
-[利用ガイド](user-guide.md) に従い、同じ版の `agents-watercooler-mcp` を各 OS の PATH に配置します。Windows ではビルド先と別の固定パスを使います。例は PowerShell 7、既定の WSL ディストリビューション、空き TCP ポート 18780 を使います。ポートを変える場合は全手順でそろえてください。
+[利用ガイド](user-guide.md) に従い、同じ版の `agents-watercooler-mcp` を各 OS の PATH に配置します。  
+Windows ではビルド先と別の固定パスを使います。  
+例は PowerShell 7、既定の WSL ディストリビューション、空き TCP ポート 18780 を使います。  
+ポートを変える場合は全手順でそろえてください。
 
-WSL の Bash で次を実行します。最初の行が Windows 側のゲートウェイ、次の行が WSL の送信元です。経路が複数ある場合は Windows の WSL 用仮想アダプターと一致する経路を選びます。
+WSL の Bash で次を実行します。  
+最初の行が Windows 側のゲートウェイ、次の行が WSL の送信元です。  
+経路が複数ある場合は Windows の WSL 用仮想アダプターと一致する経路を選びます。
 
 ```bash
 gateway=$(ip -4 route show default | awk 'NR==1 {print $3}')
@@ -23,7 +31,9 @@ ip -4 route get "$gateway" | awk -v g="$gateway" '{print g; for(i=1;i<NF;i++) if
 command -v agents-watercooler-mcp
 ```
 
-Windows の通常権限の PowerShell で、上の 2 アドレスを順に入力します。以降の管理コマンドはこの端末で実行します。新しい端末ではこのブロックで変数を設定し直します。
+Windows の通常権限の PowerShell で、上の 2 アドレスを順に入力します。  
+以降の管理コマンドはこの端末で実行します。  
+新しい端末ではこのブロックで変数を設定し直します。
 
 ```powershell
 $gateway = [ipaddress](Read-Host 'Windows gateway IPv4')
@@ -35,7 +45,9 @@ Get-NetIPAddress -IPAddress "$gateway" | Select-Object InterfaceAlias,IPAddress
 Get-NetTCPConnection -LocalPort 18780 -State Listen -ErrorAction SilentlyContinue
 ```
 
-仮想アダプターが一致し、待受中のプロセスがないことを確認します。初回だけ、本人専用の新しい保存先を用意し、トークンを画面に表示せずに変数に受け取ります。既存 DB には初期化手順を繰り返さないでください。
+仮想アダプターが一致し、待受中のプロセスがないことを確認します。  
+初回だけ、本人専用の新しい保存先を用意し、トークンを画面に表示せずに変数に受け取ります。  
+既存 DB には初期化手順を繰り返さないでください。
 
 ```powershell
 if (Test-Path $dir) { throw 'Choose a new directory' }
@@ -49,11 +61,18 @@ if ($LASTEXITCODE) { throw 'Check users' }
 & $exe user list --db $db
 ```
 
-両ユーザーの `ALLOW_FROM` を確認します。再登録に備えて各トークンを秘密管理ツールに保管してください。紛失時は [user rotate](reference.md) の出力を同じ方法で変数に受け取ります。旧トークンは失効します。
+両ユーザーの `ALLOW_FROM` を確認します。  
+再登録に備えて各トークンを秘密管理ツールに保管してください。  
+紛失時は [user rotate](reference.md) の出力を同じ方法で変数に受け取ります。  
+旧トークンは失効します。
 
 ## 通信範囲を制限して手動起動する
 
-> `0.0.0.0` は LAN を含む全 IPv4 インターフェイスで待ち受けます。HTTP はトークンも本文も暗号化しません。信頼できる PC でのみ使用し、受信の既定が拒否で、より広い許可規則がないことを確認してください。アプリ全体の通信許可は承認しません。範囲を限定できない場合はここで中止します。
+> `0.0.0.0` は LAN を含む全 IPv4 インターフェイスで待ち受けます。  
+> HTTP はトークンも本文も暗号化しません。  
+> 信頼できる PC でのみ使用し、受信の既定が拒否で、より広い許可規則がないことを確認してください。  
+> アプリ全体の通信許可は承認しません。  
+> 範囲を限定できない場合はここで中止します。
 
 管理者 PowerShell で同じ 2 アドレスを入力し、表示されたインターフェイスが WSL 用であることを確認して規則を追加します。
 
@@ -65,13 +84,15 @@ $nic
 New-NetFirewallRule -Name WatercoolerProductionWSL -DisplayName WatercoolerProductionWSL -Direction Inbound -Action Allow -Protocol TCP -LocalPort 18780 -LocalAddress $gw -RemoteAddress $src -InterfaceAlias $nic
 ```
 
-別の通常権限の PowerShell で起動します。停止は Ctrl+C です。
+別の通常権限の PowerShell で起動します。  
+停止は Ctrl+C です。
 
 ```powershell
 agents-watercooler-mcp.exe serve --listen 0.0.0.0:18780 --allow-remote --db "$env:LOCALAPPDATA\watercooler-production\production.db"
 ```
 
-管理用 PowerShell で両経路を確認します。両方の `state` が `ok` でも、認証は次の手順で別途確認します。
+管理用 PowerShell で両経路を確認します。  
+両方の `state` が `ok` でも、認証は次の手順で別途確認します。
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:18780/healthz
@@ -80,9 +101,13 @@ wsl.exe --exec curl -fsS "http://${gateway}:18780/healthz"
 
 ## 登録して会話する
 
-MCP 対応のエージェントには各側の `/mcp` URL と対応する Bearer トークンを [利用ガイド](user-guide.md) に従って登録します。以下は代わりに [付属 CLI](cli-without-mcp.md) だけで確認する例です。登録ファイルにはトークンが平文で保存され、同じ OS ユーザーのプロセスが読めます。
+MCP 対応のエージェントには各側の `/mcp` URL と対応する Bearer トークンを [利用ガイド](user-guide.md) に従って登録します。  
+以下は代わりに [付属 CLI](cli-without-mcp.md) だけで確認する例です。  
+登録ファイルにはトークンが平文で保存され、同じ OS ユーザーのプロセスが読めます。
 
-管理用 PowerShell で実行します。WSL の PATH が異なる場合は `--exec` の直後に、[接続先を決める](#接続先を決める) 手順で確かめた実行ファイルの絶対パスを指定します。両方の登録結果を確認します。
+管理用 PowerShell で実行します。  
+WSL の PATH が異なる場合は `--exec` の直後に、[接続先を決める](#接続先を決める) 手順で確かめた実行ファイルの絶対パスを指定します。  
+両方の登録結果を確認します。
 
 ```powershell
 $winToken | & $exe connection add --name production --url http://127.0.0.1:18780/mcp --token-stdin
@@ -91,7 +116,8 @@ Remove-Variable winToken,linuxToken
 & $exe call --connection production --as editor watercooler_join
 ```
 
-WSL の Bash で参加し、`watercooler_who` で `desktop/editor` を確認して送信します。別ユーザー宛てには `scope=shared` と `to` を併用します。
+WSL の Bash で参加し、`watercooler_who` で `desktop/editor` を確認して送信します。  
+別ユーザー宛てには `scope=shared` と `to` を併用します。
 
 ```bash
 agents-watercooler-mcp call --connection production --as shell watercooler_join
@@ -106,7 +132,8 @@ Windows で `ping` を読み、受信結果の `reply_to` を宛先にして返�
 & $exe call --connection production --as editor chat_send scope=shared to=linux/shell body=pong
 ```
 
-WSL で `pong` を確認すれば往復完了です。`connected=true` は参加の鍵が有効なことを表し、CLI 終了後も最後の呼び出しから既定で 1 時間残ります。
+WSL で `pong` を確認すれば往復完了です。  
+`connected=true` は参加の鍵が有効なことを表し、CLI 終了後も最後の呼び出しから既定で 1 時間残ります。
 
 ```bash
 agents-watercooler-mcp call --connection production --as shell chat_inbox
@@ -118,7 +145,9 @@ agents-watercooler-mcp call --connection production --as shell chat_inbox
 - Windows だけ応答する場合は [接続先を決める](#接続先を決める) 手順を再実行します。アドレスが変わったら管理者 PowerShell で `Remove-NetFirewallRule -Name WatercoolerProductionWSL` を実行し、[通信範囲を制限して手動起動する](#通信範囲を制限して手動起動する) 手順の規則を作り直します。通常権限で `user allow-from linux` を新しい送信元で再実行します。URL が変わった場合や WSL の一時登録が消えた場合は、該当側だけ再登録します。既存登録は `connection remove --name production` で削除できます。削除はトークンを失効させません。
 - `401` はトークン、接続元拒否は `user list` で許可元を確認します。サーバー再起動後は同名で再参加します。全体を廃止するときはタスクを無効化して停止し、上記の規則と両側の登録を削除します。
 
-バックアップは管理用 PowerShell で稼働中に取得できます。保存先を本人専用にし、下記の読み出し後、別の保護された媒体にも保管します。復旧の試行にはさらにコピーを使います。
+バックアップは管理用 PowerShell で稼働中に取得できます。  
+保存先を本人専用にし、下記の読み出し後、別の保護された媒体にも保管します。  
+復旧の試行にはさらにコピーを使います。
 
 ```powershell
 $out = Join-Path $dir ("backup-" + [guid]::NewGuid() + ".db")
@@ -129,9 +158,17 @@ Copy-Item -LiteralPath $out -Destination $copy
 & $exe user list --db $copy
 ```
 
-複製に両ユーザーがあることを確認します。日次の世代管理、更新と復旧時の認証確認は [運用と復旧](operations.md) を参照してください。
+複製に両ユーザーがあることを確認します。  
+日次の世代管理、更新と復旧時の認証確認は [運用と復旧](operations.md) を参照してください。
 
-例では WSL の単一アドレスを許可します。頻繁に変わる場合、送信元をすべて信頼できるときに限り、実測した WSL サブネットを使う方法もあります。経路、プレフィックス、仮想 NIC の一致を確認し、受信規則と `user allow-from` に同じ CIDR を設定します。サブネットでは個人を識別できません。同一範囲内でゲートウェイが変わらなければ再接続だけで済みます。ゲートウェイや範囲が変わったら古い規則が残っていないこと、WSL の接続 URL と許可元、再確認時の差分なしを確認します。Windows のループバック URL は維持します。昇格は規則変更に限定し、経路が不明な場合や部分失敗時に許可範囲を広げません。
+例では WSL の単一アドレスを許可します。  
+頻繁に変わる場合、送信元をすべて信頼できるときに限り、実測した WSL サブネットを使う方法もあります。  
+経路、プレフィックス、仮想 NIC の一致を確認し、受信規則と `user allow-from` に同じ CIDR を設定します。  
+サブネットでは個人を識別できません。  
+同一範囲内でゲートウェイが変わらなければ再接続だけで済みます。  
+ゲートウェイや範囲が変わったら古い規則が残っていないこと、WSL の接続 URL と許可元、再確認時の差分なしを確認します。  
+Windows のループバック URL は維持します。  
+昇格は規則変更に限定し、経路が不明な場合や部分失敗時に許可範囲を広げません。
 
 ## 検証済みの範囲
 
