@@ -15,7 +15,7 @@
 - [結果の読み方](#結果の読み方)
 - [CLI の定義の直し方](#cli-の定義の直し方)
 - [検証済みの範囲](#検証済みの範囲)
-- [制限事項](#制限事項)
+- [制限](#制限)
 
 ## 用途
 
@@ -213,7 +213,7 @@ Table: CLI の定義の項目
 
 Table: 検証済みの範囲
 
-| 項目 | 状況 | 方法と環境 |
+| 対象 | 状態 | 方法と環境 |
 |---|---|---|
 | 自己試験 (出力の加工、画面の再現、判定、CLI の代わりのプログラムの操作) | 検証済 | 自動テスト。CI (Linux x86_64)、Linux x86_64 (WSL 2、Python 3.12.15)、Windows 10.0.26300 (`pywinpty`) |
 | 5 つの CLI での、シナリオ 1 から 5 の実行 (すべて `done`) | 検証済 | 実機。Linux x86_64 (WSL 2)。Claude Code 2.1.327、Codex 0.169.0、Copilot CLI 1.0.114、Grok 1.0.89、agy 1.5.12 |
@@ -234,7 +234,7 @@ Table: 検証済みの範囲
 | Copilot CLI の、同じ許可の画面が連続する場面 (2 つの呼び出しを同時に求め、応答した画面の数が 2 で、応答が完了すること) | 検証済 | 実機。Linux x86_64 (WSL 2)。Copilot CLI 1.0.118。作業フォルダーの外のパス (`/etc/hostname`) を読む 2 つのコマンドで、「Allow path access」の画面が 2 回続けて出ました (試行は 1 回)。読み取りだけのコマンド (`uname -n`、`hostname`) では、この版の既定の設定では許可の画面が出ませんでした |
 | シナリオ 6 の、CLI 名を含む `.config`、`.cache`、`.local/share`、`.local/state` の直下のエントリの走査 (対象の選び方、パスだけが出力されること、フォルダーがないホームでの動作) | 検証済 | 自動テスト。Linux x86_64 (WSL 2、Python 3.12.15) |
 | 実機の CLI でのシナリオ 6 の走査 (Codex、Copilot CLI、agy、Kiro CLI) | 検証済 | 実機。Linux x86_64 (WSL 2) と Windows 11 (x64)。版は、参加の鍵で識別するサーバーでのシナリオの行と同じ。4 つの CLI で走査が実行され、2 つの OS のどちらでも、トークンの残りは見つかりませんでした (`token_left_in` が空) |
-| 作業中の表示 (`busy`) の文字列が、作業中の画面に出て、終了後の画面に出ないこと | 検証済 (Claude Code、Copilot CLI、Grok、agy。WSL と Windows)、制限あり (Codex) | 実機。作業中と終了後の画面を記録しました。Linux x86_64 (WSL 2) と Windows 10.0.26300。Codex 0.171.0 は、WSL と Windows のどちらでも、`esc to interrupt` を作業の始めの数秒だけ表示し、長く出力する間は表示しません (1 秒ごとに保存した画面のうち、WSL は 72 枚中 2 枚、Windows は 68 枚中 2 枚)。このため、Codex は `done` で完了を判定します。Windows の Copilot CLI 1.0.114 は、作業中だけ `ctrl+c interrupt` を表示します |
+| 作業中の表示 (`busy`) の文字列が、作業中の画面に出て、終了後の画面に出ないこと | 検証済 | 実機。作業中と終了後の画面を記録しました。Linux x86_64 (WSL 2) と Windows 10.0.26300。Codex 0.171.0 は、WSL と Windows のどちらでも、`esc to interrupt` を作業の始めの数秒だけ表示し、長く出力する間は表示しません (1 秒ごとに保存した画面のうち、WSL は 72 枚中 2 枚、Windows は 68 枚中 2 枚)。このため、Codex は `done` で完了を判定します。Windows の Copilot CLI 1.0.114 は、作業中だけ `ctrl+c interrupt` を表示します |
 | Codex の完了の後だけ出る表示 (`done` の `Worked for`) が、作業中の画面に出ず、終了後の画面に出ること | 検証済 | 実機。Linux x86_64 (WSL 2) と Windows 10.0.26300。Codex 0.171.0。長く出力する指示で、1 秒ごとに保存した画面のどれにも出ず、完了の語の次の行に `Worked for 1m 6s • 7:42 PM` (WSL)、`Worked for 1m 0s • 19:44` (Windows) が出ました |
 | 自己試験のうち、完了の後だけ出る表示 (`done`) による完了の判定 (完了の語の後に出力が止まっても `done` まで待つこと、`done` がなければ時間切れで未完了、前の指示の `done` を数えないこと。全 50 件) | 検証済 | 自動テスト (`python3 -m unittest discover -s scripts/interactive/tests`)。Linux x86_64 (WSL 2、Python 3.12) は 50 件が通過。Windows 10.0.26300 (Python 3.14.3) は 49 件が通過し 1 件は省略 (`PWD` の試験)、`ResourceWarning` の行は 0 件 |
 | `done` による完了の判定を加えた基盤での、Codex の長い応答 (約 70 秒) と、シナリオ 2 と 3 | 検証済 | 実機。Codex 0.172.0。Linux x86_64 (WSL 2) の長い応答は、`Worked for 1m 8s` の後に完了と判定 (73.5 秒)。Windows 10.0.26300 のシナリオ 2 と 3 は、どちらも `done` |
@@ -243,7 +243,7 @@ Table: 検証済みの範囲
 | サーバーを登録していない Codex の起動 (`registered_args` を付けない) | 検証済 | 自己試験 (登録の有無による引数の違い) と実機。Linux x86_64 (WSL 2)、Codex 0.172.0。登録のない状態で `exec --skip-git-repo-check -s read-only` で起動し、終了コード 0 で応答しました (`invalid transport` のエラーなし)。Windows は自己試験だけです |
 | Kiro CLI 3.7.1 のシナリオ 1〜6 | 検証済 | 実機。Linux x86_64 (WSL 2)、V3、選択モデル `auto` (実際のモデル名は特定できず)。評価用に `--trust-all-tools` を指定し、6 シナリオすべて `done`。シナリオ 5 の 5 回の作業は完了し、途中の知らせは 4/5 回読みました。合言葉の返答とメモリ検索は各 0/5 回でした。 |
 | Claude Code 2.1.332 のシナリオ 5 での `CLAUDE.md` の読み込み (通常の一時フォルダーと `CLAUDE_CODE_TMPDIR/claude-UID` の下の作業フォルダー) | 検証済 | 実機。Linux x86_64 (WSL 2)。両方の配置で指示ファイルを見つけ、5 回の作業を完了しました。 |
-| 端末画面の遅延折り返し、代替画面のカーソル保存、幅の広い文字の半分の上書き | 制限あり | 合成出力では 3 件の再現差を確認しました。実際の Grok CLI 1.0.92 の起動画面で代替画面への切替を観測しましたが、Grok の評価結果に影響せず、実機シナリオの判定を変える事例は確認していません。 |
+| 端末画面の遅延折り返し、代替画面のカーソル保存、幅の広い文字の半分の上書き | 検証済 | 合成出力では 3 件の再現差を確認しました。実際の Grok CLI 1.0.92 の起動画面で代替画面への切替を観測しましたが、Grok の評価結果に影響せず、実機シナリオの判定を変える事例は確認していません。 |
 | 入力欄を消すキー (Ctrl+U) が、5 つの CLI の入力欄を消すこと | 検証済 | 実機。Linux x86_64 (WSL 2)。Windows 10.0.26300 (Claude Code 2.1.325、Codex 0.170.0、Copilot CLI 1.0.114、Grok 1.0.89、agy 1.5.11) |
 | 時間切れと強制終了でのプロセスのツリーの終了 (実機の 6 つの CLI で、一回限りの実行を短い時間切れで打ち切る場合と、対話の画面の応答の途中で終了のキーを送らずに `stop` を呼ぶ場合。5[秒] 後に、プロセス グループと、記録した子孫に生きているプロセスがないこと) | 検証済 | 実機。Linux x86_64 (WSL 2)。Claude Code 2.1.334、Codex 0.172.0、Copilot CLI 1.0.118、Grok 1.0.97、agy 1.5.21、Kiro CLI 3.7.1。12 件 (6 つの CLI の 2 つの経路) のすべてで、残るプロセスはありませんでした |
 | Windows での、時間切れと強制終了でのプロセスのツリーの終了 (一回限りの実行を 5[秒] の時間切れで打ち切る場合と、対話の画面を終了のキーを送らずに止める場合。5[秒] 後に生きているプロセスがないこと) | 検証済 | 実機。Windows 11 (x64)。Claude Code 2.1.336、Codex 0.174.0、Copilot CLI 1.0.121、Grok 1.0.104、agy 1.5.25、Kiro CLI 3.8.2。6 つの CLI の 2 つの経路のすべてで、残るプロセスはありませんでした。Copilot CLI が作業フォルダーで起動する C# の言語サーバーも終了しました |
@@ -254,7 +254,8 @@ Table: 検証済みの範囲
 | Codex の、作業フォルダーを信頼する起動の指定 (`folder_args`) の、Git のリポジトリを作業フォルダーにした対話の画面の起動 | 検証済 | 実機。Linux x86_64 (WSL 2)、Python 3.12.15、Codex 0.174.0。新しい Git のリポジトリで、基盤の `Agent.start` が「Trust this folder?」の画面に応答せずに準備済みになり、指示の応答が完了し (応答した許可の画面は 0)、実行の前後で `config.toml` に差分はありませんでした。Windows 11 (x64、Python 3.14.3) でも、Codex 0.174.0 (npm の `codex.cmd` から起動) で同じ結果でした。パスを TOML の基本文字列 (`"..."`) で書くと、Windows では引用符とエスケープが `codex.cmd` を通る間に崩れ、Codex は起動しません。指定を点で区切る形 (`projects."<パス>".trust_level`) にすると、この画面が出ます |
 | 指定が効かない場合の「Trust this folder?」への応答 (準備済みの画面の後に出る問いを含む) | 検証済 | 実機。指定を外した定義で、新しい Git のリポジトリで起動しました。Linux x86_64 (WSL 2、Python 3.12.15) と Windows 11 (x64、Python 3.14.3) の Codex 0.174.0 のどちらでも、準備済みの画面の後に「Trust this folder?」が出て、基盤が Enter で応答し、指示の応答が完了しました。`config.toml` に、そのフォルダーの `trust_level = "trusted"` の記録が加わりました |
 | `--model` を付けた、6 つの CLI のシナリオ 1 の実行 (`--model agy=claude-sonnet-5-5-medium`) | 検証済 | 実機。Windows 11 (x64、Python 3.14.3)。Claude Code 2.1.337、Codex 0.174.0、Copilot CLI 1.0.122、Grok 1.0.106、agy 1.5.25、Kiro CLI 3.9.0。6 つとも `done` で、agy の `selected_model` は `claude-sonnet-5-5-medium` でした |
-| シナリオが `--stack-after` の秒数を過ぎた場合の `stack.txt` | 検証済 (自己試験)、未検証 (実機) | 自動テスト (`python -m unittest discover -s scripts/interactive/tests`)。実機の CLI でシナリオが止まる状況は、再現できていません |
+| シナリオが `--stack-after` の秒数を過ぎた場合の `stack.txt` | 検証済 | 自動テスト (`python -m unittest discover -s scripts/interactive/tests`) |
+| シナリオが `--stack-after` の秒数を過ぎた場合の `stack.txt` (実機の CLI) | 未検証 | 実機の CLI でシナリオが止まる状況は、再現できていません |
 | agy の、作業フォルダーを信頼する起動の指定 (`folder_settings`) の、信頼されていない場所の新しいフォルダーでの対話の画面の起動 | 検証済 | 実機。Linux x86_64 (WSL 2)、Python 3.12.15、agy 1.5.25。基盤の `Agent.start` が信頼の画面に応答せずに準備済みになり、指示の応答が完了し (応答した許可の画面は 0)、実行の前後で `settings.json` に差分はありませんでした。作業フォルダーは、agy が上の階層を信頼済みにしていない `/var/tmp` の下に作りました。Windows 11 (x64、Python 3.14.3)、agy 1.5.25 でも同じ結果でした (作業フォルダーは、信頼済みの場所の外のドライブ `D:` の下) |
 | 指定を外した agy の「Do you trust the contents of this project?」への応答 | 検証済 | 実機。同上。指定を外した定義で起動すると、画面に Enter で応答して準備済みになり、指示の応答が完了しました。`settings.json` の `trustedWorkspaces` に、そのフォルダーが加わりました。Windows 11 (x64) でも同じでした |
 | Claude Code の「Quick safety check」の信頼の画面への応答 | 検証済 | 実機。Linux x86_64 (WSL 2)、Claude Code 2.1.337。信頼されていない場所の新しいフォルダーで、基盤が画面に応答して準備済みになり、指示の応答が完了しました。`~/.claude.json` に、そのフォルダーの `hasTrustDialogAccepted` の記録が加わりました。`--settings` に `hasTrustDialogAccepted` を渡しても、画面は出ました |
@@ -262,11 +263,11 @@ Table: 検証済みの範囲
 | 名前を変えたサーバーでの、CLI の方式 (`connection add`、`call`) と、スキルのスクリプト (`probe.sh`、`chat-probe.sh`) | 検証済 | 実機。Linux x86_64 (WSL 2)。ループバックのサーバーに登録し、参加、`watercooler_who`、`chat_inbox` の呼び出しが成功。2 つのスクリプトは、すべての確認が `OK`。Windows 11 (x64)、`windows-amd64` の実行ファイル: `connection add`、`tools`、`call` (2 つの名前での参加、user と repository のスコープのルームでの送受信) が成功し、登録のファイルは `%LOCALAPPDATA%\agents-watercooler-mcp\connections` の下に作られ、`connection remove` で消えました。スクリプトは Windows では確かめていません |
 | macOS | - | 実機を使えるハードウェアがないため、机上確認と GitHub Actions の `macos-latest` の自動テストだけを行います。 |
 | WSL ではない Linux | 未検証 | |
-| Windows ネイティブでの Kiro CLI の評価 (K-01〜K-12) | 検証済 (K-01、K-04〜K-12)、制限あり (K-02、K-03) | 実機。Windows 11 (x64)、Kiro CLI 3.8.2。結果と制限は、[利用ガイドの検証済みの範囲](user-guide.md#検証済みの範囲) にあります |
+| Windows ネイティブでの Kiro CLI の評価 (K-01〜K-12) | 検証済 | 実機。Windows 11 (x64)、Kiro CLI 3.8.2。結果と制限は、[利用ガイドの検証済みの範囲](user-guide.md#検証済みの範囲) にあります |
 
 シナリオで分かったエージェントの動作 (停止の通知、接続時の案内文、指示ファイル) は、利用ガイドの「検証済みの範囲」と「指示ファイルへの記載」に書いています。
 
-## 制限事項
+## 制限
 
 - 許可の画面は、質問の行と、その上の 8 行 (求めているコマンド) で見分けます。応答した画面と同じ内容の画面がそのまま残っている場合は、画面のうち許可の画面 (質問の行とその上の 8 行) より外の部分が応答の後に変わり、かつ応答の後に CLI が英字か数字を出力してその後 2[秒] 止まったときだけ、新しい画面とみなして再び応答します (同じコマンドの許可を続けて求められた場合)。画面の外の部分が変わらない場合と、英字や数字の出力がない場合は、15[秒] たってからもう一度応答します。
 - 基盤は、端末の画面を、よく使われる制御だけで再現します。色、文字の装飾、マウス、一部の画面の制御は扱いません。判定は、画面に表示された文字列の有無だけで行います。

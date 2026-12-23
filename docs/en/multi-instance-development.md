@@ -198,10 +198,21 @@ Record the names of temporary rules and registrations before testing so interrup
 - Use [baseline tests](../../internal/store/baseline_test.go) to compare tables, constraints, indexes, triggers, full-text search and seed data against the historical path. Check one-time application, rollback on failure and preservation of existing data. Historical test coverage does not imply runtime support.
 - Check rejection without mutation below the floor and above the known version for startup, administration and backup. For backups test committed WAL changes, exclusion of uncommitted writes, continued writes, standalone recovery and output protection on conflicts, corruption and foreign key violations. Run `go test -count=1 ./internal/store ./cmd/agents-watercooler-mcp`.
 
-## Verification scope
+## Verified scope
 
-- Verified. Codex CLI 0.177.3 selected all three example profiles with `--check` in isolated settings on Windows 11 x64 and WSL 2 Oracle Linux 8.10 x86_64. Interactive launch through this Python example remains unverified.
+Table: Verified scope
 
-- Verified on Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) with production `rc-b8f65cf2b8ae`. Real-machine checks covered isolation of both development servers, a round trip between WSL and Windows develop, and stopping development servers while production stayed up.
-- Verified by an automated check on Windows 11 x64 with a temporary database. The check built b8f65cf with Go 1.27.4 and debugging flags, registered the CLI over loopback, exchanged messages, backed up the running server and listed users from the copy.
-- Unverified. The complete example as written and checks while paused in Delve. macOS (–) is outside this Windows and WSL setup.
+| Item | Status | Method and environment |
+|---|---|---|
+| Isolation of the everyday server and both development servers, a round trip between WSL and Windows develop, and stopping development servers while production stays up | Verified | Real machine. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2). Production is `rc-b8f65cf2b8ae` |
+| Debug build, CLI registration and messaging over loopback, backup of a running server, and listing users from the copy | Verified | Automated check. Temporary database on Windows 11 x64. Go 1.27.4, source b8f65cf |
+| Selecting the three Codex profiles with `--check` of the example | Verified | Real machine. Isolated settings on Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2). Codex CLI 0.177.3 |
+| Interactive launch through the Python example | Unverified | |
+| The complete example as written, and checks while paused in Delve | Unverified | |
+| macOS | - | The setup is limited to Windows and WSL |
+
+## Limitations
+
+- The setup is limited to Windows and WSL.
+- Changing only the registration name does not separate the data. Each process needs its own database and listening address.
+- The launch example prevents mixing up configurations. It does not isolate processes of the same OS user.

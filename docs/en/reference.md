@@ -30,6 +30,7 @@ For setup instructions and usage examples, see the [User Guide](user-guide.md).
 - [Forgetting Model](#forgetting-model)
 - [Shutdown Notification](#shutdown-notification)
 - [Database](#database)
+- [Verified scope](#verified-scope)
 - [Limitations](#limitations)
 
 ## Startup
@@ -1531,6 +1532,26 @@ All data is stored in the single SQLite file specified by `--db`, accompanied by
 - The schema is created at startup, and database files from older versions are migrated in place while preserving existing data. If migration fails, startup aborts without leaving partial changes.
 - Database files written by a newer server version cannot be opened by an older server version; startup aborts with an explicit error.
 - Run at most one server process per database file. Administrative commands (`user`, `session`, `memory`, `export`) can run against the same file while the server is running.
+
+## Verified scope
+
+Automated tests (`go test ./...`) check the specification in this document. GitHub Actions CI runs the same tests on `ubuntu-latest`, `windows-latest`, and `macos-latest`. For results on real machines, see [Verified scope in the User Guide](user-guide.md#verified-scope) and [Verified scope of the CLI usage](cli-without-mcp.md#verified-scope).
+
+Table: Verified scope
+
+| Item | Status | Method and environment |
+|---|---|---|
+| Help and exit codes of the subcommands, and validation of the values of the `serve` options | Verified | Automated test. `cmd/agents-watercooler-mcp`, `internal/cmdline`, `internal/config` |
+| Administrative commands (`user`, `session`, `memory`, `message`, `export`, `backup`) | Verified | Automated test. `cmd/agents-watercooler-mcp`, `internal/export`, `internal/store` |
+| Companion CLI (`connection`, `tools`, `call`) | Verified | Automated test. `internal/watercoolercli`, `internal/connection`, `internal/profile` |
+| HTTP paths, authentication, source address restrictions, `Host` header validation, connection diagnostics | Verified | Automated test. `internal/server`, `internal/auth`, `internal/netsrc` |
+| Tools for joining and guidance (`watercooler_*`), profiles, scopes | Verified | Automated test. `internal/server`, `internal/tools`, `internal/store` |
+| Chat tools (`chat_*`), rooms, waiting, delivery states | Verified | Automated test. `internal/server`, `internal/store` |
+| Memory tools (`memory_*`), forgetting model | Verified | Automated test. `internal/server`, `internal/tools`, `internal/store` |
+| User management tools (`admin_*`) | Verified | Automated test. `internal/server`, `internal/store` |
+| Expiry and deletion, shutdown notification, database schema migration | Verified | Automated test. `internal/server`, `internal/store`, `cmd/agents-watercooler-mcp` |
+| The names of the `serve` options and of the tools in this document match the implementation | Verified | Automated test. `cmd/agents-watercooler-mcp` |
+| macOS hardware | - | Because no macOS hardware is available, covered only by desk check and automated tests (`macos-latest` in CI) |
 
 ## Limitations
 

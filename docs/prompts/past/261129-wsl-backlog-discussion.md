@@ -84,7 +84,7 @@ BL-031 の権限と接続元制限も開発環境としては WSL で扱えま�
 
 **Context**
 
-BL-035 は、異なる原因の課題をまとめています。(10) の Claude Code の指示ファイルは、[利用ガイド](../../ja/interactive-verification.md#制限事項) に、Claude Code のセッション用一時フォルダーの外へ `--out` を置く回避方法があります。現在の基盤は、[verify.py](../../../scripts/interactive/verify.py) で出力先を決め、[シナリオ 5](../../../scripts/interactive/harness/scenarios/guidance.py) で、候補の指示ファイルを実際に読んだかを調べます。現在の Claude Code は 2.1.332 で、制限の記録は 2.1.327 です。配置条件を分けた再確認から始めれば、CLI の制限と基盤の起動条件を区別できます。
+BL-035 は、異なる原因の課題をまとめています。(10) の Claude Code の指示ファイルは、[利用ガイド](../../ja/interactive-verification.md#制限) に、Claude Code のセッション用一時フォルダーの外へ `--out` を置く回避方法があります。現在の基盤は、[verify.py](../../../scripts/interactive/verify.py) で出力先を決め、[シナリオ 5](../../../scripts/interactive/harness/scenarios/guidance.py) で、候補の指示ファイルを実際に読んだかを調べます。現在の Claude Code は 2.1.332 で、制限の記録は 2.1.327 です。配置条件を分けた再確認から始めれば、CLI の制限と基盤の起動条件を区別できます。
 
 時間切れのプロセス終了は模擬 CLI で自動検証済みですが、実機 CLI では未検証です。POSIX の終了処理は [terminal_posix.py](../../../scripts/interactive/harness/terminal_posix.py)、シナリオ 6 の非対話実行は [unauthorized.py](../../../scripts/interactive/harness/scenarios/unauthorized.py) にあります。WSL での結果から Windows の終了処理を検証済みにはできません。
 

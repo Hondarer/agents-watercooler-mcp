@@ -89,7 +89,21 @@ Before execution, users compare the selected file against the manifest using `Ge
 
 The workflow can also be started by hand (`workflow_dispatch`). It then only builds and checks the commit it is started on, with the version `rc-` followed by the first 12 digits of the commit ID, and attaches nothing to a release.
 
-## Verification scope
+## Verified scope
 
-- Verified. Build metadata and published assets for all six `v20261212.0.0` binaries, plus amd64 `version` checks on Windows 11 x64 and WSL 2 (Oracle Linux 8.10 x86_64). Windows `rc-b8f65cf2b8ae` metadata and temporary DB checks used Go 1.27.4.
-- Unverified. Attaching the assets and the build provenance by the workflow when a release is published, the complete Bash sequence as written, Windows and Linux arm64 hardware and upgrading a live trial to a final release. macOS hardware (–) is unavailable. Coverage is limited to desk review and macos-latest CI.
+Table: Verified scope
+
+| Item | Status | Method and environment |
+|---|---|---|
+| Build information of all six executables, compared with the published assets | Verified | `v20261212.0.0` |
+| Running `version` of the amd64 executables | Verified | Real machine. `v20261212.0.0`. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) |
+| Build information of a Windows release candidate and checks with a temporary DB | Verified | `rc-b8f65cf2b8ae`. Go 1.27.4 |
+| Attaching the assets and the build provenance by the workflow when a release is published | Unverified | |
+| The complete Bash sequence as written, and upgrading a live trial to a final release | Unverified | |
+| Windows and Linux arm64 hardware | Unverified | |
+| macOS hardware | - | Because no macOS hardware is available, covered only by desk check and automated tests (`macos-latest` in CI) |
+
+## Limitations
+
+- Published assets are never overwritten. The workflow fails if an asset of the same name exists.
+- A build provenance attestation stays in a public record (a transparency log) and cannot be withdrawn.

@@ -28,7 +28,8 @@
 - [忘却モデル](#忘却モデル)
 - [停止するときの通知](#停止するときの通知)
 - [データベース](#データベース)
-- [制限事項](#制限事項)
+- [検証済みの範囲](#検証済みの範囲)
+- [制限](#制限)
 
 ## 起動
 
@@ -1530,7 +1531,27 @@ agents-watercooler-mcp is shutting down. Messages are kept. After the server is 
 - 新しい版のサーバーが書いたファイルを、古い版のサーバーで開くことはできません。その旨のエラーで起動を中止します。
 - 1 つのデータベース ファイルにつき、サーバーを 1 つだけ起動してください。管理コマンド (`user`、`session`、`memory`、`export`) は、サーバーの起動中に、同じファイルに対して実行できます。
 
-## 制限事項
+## 検証済みの範囲
+
+この文書の仕様は、自動テスト (`go test ./...`) で確かめています。GitHub Actions の CI が、`ubuntu-latest`、`windows-latest`、`macos-latest` で同じテストを実行します。実機での結果は、[利用ガイドの検証済みの範囲](user-guide.md#検証済みの範囲) と [CLI での利用の検証済みの範囲](cli-without-mcp.md#検証済みの範囲) にあります。
+
+Table: 検証済みの範囲
+
+| 対象 | 状態 | 方法と環境 |
+|---|---|---|
+| サブコマンドのヘルプと終了コード、`serve` のオプションの値の検査 | 検証済 | 自動テスト。`cmd/agents-watercooler-mcp`、`internal/cmdline`、`internal/config` |
+| 管理コマンド (`user`、`session`、`memory`、`message`、`export`、`backup`) | 検証済 | 自動テスト。`cmd/agents-watercooler-mcp`、`internal/export`、`internal/store` |
+| 付属 CLI (`connection`、`tools`、`call`) | 検証済 | 自動テスト。`internal/watercoolercli`、`internal/connection`、`internal/profile` |
+| HTTP のパス、認証、接続元の制限、`Host` ヘッダーの検査、接続の診断 | 検証済 | 自動テスト。`internal/server`、`internal/auth`、`internal/netsrc` |
+| 参加と案内のツール (`watercooler_*`)、プロフィール、スコープ | 検証済 | 自動テスト。`internal/server`、`internal/tools`、`internal/store` |
+| チャットのツール (`chat_*`)、ルーム、待ち受け、送達状態 | 検証済 | 自動テスト。`internal/server`、`internal/store` |
+| メモリのツール (`memory_*`)、忘却モデル | 検証済 | 自動テスト。`internal/server`、`internal/tools`、`internal/store` |
+| ユーザーの管理のツール (`admin_*`) | 検証済 | 自動テスト。`internal/server`、`internal/store` |
+| 期限切れと削除、停止するときの通知、データベースのスキーマの移行 | 検証済 | 自動テスト。`internal/server`、`internal/store`、`cmd/agents-watercooler-mcp` |
+| この文書の `serve` のオプション名とツール名が、実装と一致すること | 検証済 | 自動テスト。`cmd/agents-watercooler-mcp` |
+| macOS の実機 | - | 実機を使えるハードウェアがないため、机上確認と自動テスト (CI の `macos-latest`) だけです |
+
+## 制限
 
 - サーバーは、HTTPS で待ち受けません。ループバック以外で待ち受ける場合 (`--allow-remote`)、トークンと本文は、暗号化されずに流れます。信頼できるネットワークの中で使うか、HTTPS を終端するリバース プロキシを前段に置いてください。
 - ユーザーの区分は、`member` と `admin` の 2 つです。それより細かい権限の区分はありません。参加、チャット、メモリの操作は、区分で変わりません。

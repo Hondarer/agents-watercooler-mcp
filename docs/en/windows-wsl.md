@@ -133,8 +133,20 @@ Check the copy for both users. For daily retention, upgrades and credential chec
 
 The example permits one WSL address. If that address changes frequently, a measured WSL subnet is an option only when all its sources are trusted. Confirm the route, prefix and virtual interface agree, then use the same CIDR in the inbound rule and `user allow-from`. A subnet does not identify a person. A change within it requires only reconnection if the gateway is unchanged. After a gateway or subnet change check for obsolete rules, update the WSL endpoint and allowed sources, and repeat the checks until no differences remain. Keep the Windows loopback URL unchanged. Elevate only for firewall changes. If the route is ambiguous or a change fails, keep access restricted.
 
-## Verification scope
+## Verified scope
 
-- Verified on Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) with server `rc-b8f65cf2b8ae`. Real-machine checks covered authenticated two-way messaging across the two systems, task startup on Windows, live backup and reading a copy.
-- Verified by an automated check on Windows 11 x64 with a temporary database. The check built b8f65cf with Go 1.27.4 and debugging flags, registered the CLI over loopback, exchanged messages, backed up the running server and listed users from the copy.
-- Unverified. The full example as written, actual logon, backup the next day or after resume, and recovery after a NAT change. macOS (–) is outside this Windows and WSL procedure.
+Table: Verified scope
+
+| Item | Status | Method and environment |
+|---|---|---|
+| Authenticated two-way messaging across the two systems, task startup on Windows, live backup and reading a copy | Verified | Real machine. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2). Server `rc-b8f65cf2b8ae` |
+| Debug build, CLI registration and messaging over loopback, backup of a running server, and listing users from the copy | Verified | Automated check. Temporary database on Windows 11 x64. Go 1.27.4, source b8f65cf |
+| The full example as written, and actual logon | Unverified | |
+| Backup the next day or after resume, and recovery after a NAT change | Unverified | |
+| macOS | - | The procedure is specific to Windows and WSL |
+
+## Limitations
+
+- The procedure is specific to Windows and WSL.
+- HTTP encrypts neither the token nor the message body. Use it only on a trusted PC.
+- When a subnet is allowed, the source address does not identify a person.

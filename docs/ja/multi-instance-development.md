@@ -10,7 +10,7 @@ Table: 用途ごとの構成
 | Windows develop | win-dev.exe / win.db | 127.0.0.1:18781 | tester / dev-win |
 | WSL develop | linux-dev / linux.db | 127.0.0.1:18782 | tester / dev-linux |
 
-[6 種類の CLI で常用と開発を切り替える](agent-sessions.md) では、Codex、Claude Code、agy、Grok、Kiro CLI、Copilot CLI の起動方法を説明します。
+[常用と開発を 6 種類の CLI で切り替える](agent-sessions.md) では、Codex、Claude Code、agy、Grok、Kiro CLI、Copilot CLI の起動方法を説明します。
 
 ## OS ごとに作業領域を作る
 
@@ -198,10 +198,21 @@ WSL から Windows に接続する場合は `--gateway "$gateway"` を追加し�
 - [基準版のテスト](../../internal/store/baseline_test.go) で旧経路と直接構築のテーブル、制約、索引、トリガー、全文検索、初期データを比較します。追加移行の一度だけの適用、失敗時のロールバック、既存データ保持も確認します。履歴のテスト範囲がそのまま製品の対応範囲になるわけではありません。
 - 起動、管理コマンド、保存で下限未満・未知の新版を変更せず拒否することを検査します。保存では WAL の確定済み変更を含み未確定分を除くこと、書き込み継続、単体での復旧、競合・破損・外部キー違反時の既存出力保護を確認します。`go test -count=1 ./internal/store ./cmd/agents-watercooler-mcp` で検査します。
 
-## 検証範囲
+## 検証済みの範囲
 
-- 検証済。Windows 11 x64 と WSL 2 Oracle Linux 8.10 x86_64 の一時設定で Codex CLI 0.177.3 の 3 プロファイルを掲載例の `--check` で確認しました。この Python 例による対話起動は未検証です。
+Table: 検証済みの範囲
 
-- 検証済。Windows 11 x64 と Oracle Linux 8.10 x86_64 (WSL 2) の実機で `rc-b8f65cf2b8ae` の常用と両 OS の開発用サーバーの分離、WSL と Windows 開発版の往復、常用を維持した開発版の停止を確認しました。
-- 検証済。Windows 11 x64 の一時 DB で、Go 1.27.4 による b8f65cf のデバッグ ビルド、ループバックでの CLI 登録と送受信、稼働中のバックアップと複製のユーザー一覧取得を自動で確認しました。
-- 未検証。掲載例全体の通し実行、Delve での停止中の確認。macOS は対象外 (-)。この構成は Windows と WSL に限定しています。
+| 対象 | 状態 | 方法と環境 |
+|---|---|---|
+| 常用サーバーと両 OS の開発用サーバーの分離、WSL と Windows の開発版の往復、常用を維持した開発版の停止 | 検証済 | 実機。Windows 11 x64、Oracle Linux 8.10 x86_64 (WSL 2)。常用は `rc-b8f65cf2b8ae` |
+| デバッグ ビルド、ループバックでの CLI の登録と送受信、稼働中のバックアップ、複製からのユーザー一覧の取得 | 検証済 | 自動の検査。Windows 11 x64 の一時 DB。Go 1.27.4、ソース b8f65cf |
+| 掲載例の `--check` での、Codex の 3 つのプロファイルの選択 | 検証済 | 実機。Windows 11 x64、Oracle Linux 8.10 x86_64 (WSL 2) の一時設定。Codex CLI 0.177.3 |
+| 掲載した Python の例での対話の起動 | 未検証 | |
+| 掲載例全体の通しの実行、Delve での停止中の確認 | 未検証 | |
+| macOS | - | Windows と WSL に限定した構成のため |
+
+## 制限
+
+- Windows と WSL に限定した構成です。
+- 登録名を変えるだけでは、データは分離されません。プロセスごとに別の DB と待受先が必要です。
+- 掲載した起動例は、設定の取り違えを防ぐためのものです。同じ OS ユーザーのプロセスは隔離しません。

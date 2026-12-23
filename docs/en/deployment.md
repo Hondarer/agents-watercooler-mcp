@@ -113,7 +113,20 @@ Table: Conditions and effects of the operations
 
 Review [operations and recovery](operations.md). The manifest pins settings and seed hashes. Reapply the original deployment arguments to recover missing binaries. If both manifest and settings are lost, Git recovers the procedure but cannot recover the original machine values, credentials or database.
 
-## Verification scope
+## Verified scope
 
-- Verified on Windows 11 x64 with Python 3.14 and Oracle Linux 8.10 x86_64 under WSL 2 NAT with Python 3.12. Automated tests with temporary schema 11 data covered deployment, repair, change detection, rejection of legacy syntax, Codex messaging, backups and restore. Live synchronization kept Windows server `rc-b8f65cf2b8ae` running. Both systems passed `production --check` for [six CLIs](agent-sessions.md).
-- Unverified. Full installation on a new PC, actual logon, a real NAT change, upgrading to a published release, restoring or erasing live data. macOS (–) is outside the Windows-specific deployment.
+Table: Verified scope
+
+| Item | Status | Method and environment |
+|---|---|---|
+| Deployment, repair of missing files, change detection, rejection of legacy syntax, Codex messaging, backups and restore | Verified | Automated test. Temporary schema 11 databases. Windows 11 x64 (Python 3.14), Oracle Linux 8.10 x86_64 (WSL 2 NAT, Python 3.12) |
+| Synchronization while the everyday server keeps running, and `production --check` for [six CLIs](agent-sessions.md) on both systems | Verified | Real machine. Same environment as the row above. Windows server `rc-b8f65cf2b8ae` |
+| Full installation on a new PC, actual logon, a real NAT change | Unverified | |
+| Upgrading to a published release, restoring or erasing live data | Unverified | |
+| macOS | - | The deployment is specific to Windows |
+
+## Limitations
+
+- The deployment is specific to Windows. It covers only Windows and WSL 2 (NAT) on the same PC.
+- No operation forcibly takes over existing files. Resolve a conflict after checking the owner and the differences.
+- Lost secrets and databases cannot be restored from Git. If both the deployment record and the settings are lost, the earlier machine-specific values cannot be restored either.

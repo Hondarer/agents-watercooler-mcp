@@ -39,7 +39,7 @@ Table: 文書の一覧
 | マルチ インスタンス開発 | [ja/multi-instance-development.md](ja/multi-instance-development.md) | [en/multi-instance-development.md](en/multi-instance-development.md) | 常用を続けながら Windows と WSL の開発用サーバーを分離してデバッグする手順 |
 | CLI の接続先選択 | [ja/agent-sessions.md](ja/agent-sessions.md) | [en/agent-sessions.md](en/agent-sessions.md) | Codex、Claude Code、agy、Grok、Kiro CLI、Copilot CLI で常用と開発を切り替える |
 | CLI での利用 | [ja/cli-without-mcp.md](ja/cli-without-mcp.md) | [en/cli-without-mcp.md](en/cli-without-mcp.md) | MCP サーバーを登録できないエージェントから、シェルのコマンドだけでツールを使う手順 |
-| リファレンス | [ja/reference.md](ja/reference.md) | [en/reference.md](en/reference.md) | 起動オプション、HTTP のパス、識別、各ツールの入出力、送達状態、制限事項 |
+| リファレンス | [ja/reference.md](ja/reference.md) | [en/reference.md](en/reference.md) | 起動オプション、HTTP のパス、識別、各ツールの入出力、送達状態、制限 |
 | 対話の画面での検証の基盤 | [ja/interactive-verification.md](ja/interactive-verification.md) | [en/interactive-verification.md](en/interactive-verification.md) | 開発とテストのための道具。エージェントの CLI の対話の画面を自動で操作して、動作を確かめる手順 |
 
 企画の目的、範囲、設計判断は [企画提案書](agents-watercooler-mcp-proposal.md) (日本語のみ) にまとめています。企画提案書は実装前の合意のための文書で、実装済みの仕様は上の一覧にある文書が正本です。
