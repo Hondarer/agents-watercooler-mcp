@@ -1,0 +1,94 @@
+name: Release
+
+# Builds the executables of a published release and uploads them with SHA256SUMS.
+# The build job has no write access. The upload job receives its output, attests the
+# executables (build provenance) and uploads the files; it never replaces an existing asset.
+# A manual run builds and checks the commit it is started on, and uploads nothing to a release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test -count=1 ./...
+      - name: Build all targets
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          rc="rc-${GITHUB_SHA:0:12}"
+          make dist VERSION="${TAG:-$rc}"
+      - name: Check the build information and create SHA256SUMS
+        run: |
+          revision=$(git rev-parse HEAD)
+          cd dist
+          files=()
+          for target in {linux,windows,darwin}-{amd64,arm64}; do
+            file=agents-watercooler-mcp-$target
+            if [[ $target == windows-* ]]; then file+=.exe; fi
+            info=$(go version -m "$file")
+            for setting in "vcs.revision=$revision" vcs.modified=false \
+                "GOOS=${target%-*}" "GOARCH=${target#*-}" CGO_ENABLED=0; do
+              if ! grep -qxF $'\tbuild\t'"$setting" <<<"$info"; then
+                echo "::error::$file was not built with $setting"
+                exit 1
+              fi
+            done
+            files+=("$file")
+          done
+          sha256sum "${files[@]}" | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/agents-watercooler-mcp-*
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - name: Check SHA256SUMS
+        working-directory: release
+        run: sha256sum --check --strict SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/agents-watercooler-mcp-*
+      # Without --clobber the upload fails when the release already has an asset of the same name.
+      - name: Upload to the release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" release/*

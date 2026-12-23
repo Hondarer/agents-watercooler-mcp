@@ -40,36 +40,54 @@ sha256sum "$candidate"
 
 固定の経過日数で合格にしません。証拠が不足する場合は判断を保留します。試行中にソースが変わった場合は `git diff "$REV" <公開候補コミット>` で差分を確認し、変更の影響を受ける試験と対象コミットの CI をやり直します。
 
-## 3. 正式版を作る
+## 3. 正式版を公開する
 
-公開を決めたら、日本時間の公開当日を基準にタグとタイトルを `vYYYYMMDD.0.0` にそろえます。日付をまたいだ場合は再確認します。同名のタグ、Release、配布物があれば停止します。上書きしません。以下は試行と同じコミットの場合です。先ほどの Bash で続けます。
+正式版の実行ファイルは、[Release のワークフロー](../../.github/workflows/release.yml) がビルドします。Release をプレリリースとして公開し、添付された配布物を確かめてから、プレリリースの指定を外します。
+
+公開を決めたら、日本時間の公開当日を基準にタグとタイトルを `vYYYYMMDD.0.0` にそろえます。日付をまたいだ場合は再確認します。同名のタグ、Release、配布物があれば停止します。上書きしません。
+
+リリース ノートは英語、日本語の順で、変更点、対応 DB、更新・復旧時の注意、OS と CPU の選び方、チェックサムと来歴の証明の確かめ方、Linux と macOS での `chmod +x`、タグ固定の利用ガイド、検証済み・未検証範囲を示します。
+
+以下は試行と同じコミットの場合です。先ほどの Bash で続けます。`notes` にはリリース ノートのファイルを設定します。[GitHub CLI](https://cli.github.com/) (`gh`) を使います。
 
 ```bash
 tag=$(TZ=Asia/Tokyo date +v%Y%m%d.0.0)
 test -z "$(git tag --list "$tag")"
 remote_tags=$(git ls-remote --tags origin "refs/tags/$tag")
 test -z "$remote_tags"
-git worktree add --detach "$stage/final" "$REV"
-cd "$stage/final"
-test -z "$(git status --porcelain)"
-make dist VERSION="$tag"
-(
-    cd dist
-    files=(agents-watercooler-mcp-{linux,darwin}-{amd64,arm64}
-           agents-watercooler-mcp-windows-{amd64,arm64}.exe)
-    for f in "${files[@]}"; do
-        go version -m "$f"
-    done
-    sha256sum "${files[@]}" > SHA256SUMS
-    sha256sum -c SHA256SUMS
-)
+gh release create "$tag" --target "$REV" --prerelease --title "$tag" --notes-file "$notes"
 ```
 
-- [Makefile](../../Makefile) の `dist` はスキル用の配置先にもコピーします。添付するのは `dist/` の上記 6 本と `SHA256SUMS` の計 7 点です。各ファイルのコミット、未変更状態、OS・CPU、CGO 設定を照合します。`version` と試行時の動作確認を正式版でも繰り返します。
-- 検証済みコミットを指定して通常の GitHub Release を作成します。ノートは英語、日本語の順で変更点、対応 DB、更新・復旧時の注意、OS と CPU の選び方、チェックサム、Linux と macOS での `chmod +x`、タグ固定の利用ガイド、検証済み・未検証範囲を示します。
-- 公開後、タグの参照先、公開状態、タイトル、添付名、サイズ、SHA-256 を手元の記録と照合します。利用者は選んだファイルを Windows なら `Get-FileHash -Algorithm SHA256 -LiteralPath $file`、Linux なら `sha256sum`、macOS なら `shasum -a 256` で照合してから実行します。
+公開すると、ワークフローがタグのコミットでテストとビルドを行います。6 本の実行ファイルのコミット、未変更の状態、OS と CPU、CGO の設定を調べ、来歴の証明 (どのリポジトリのどのワークフローが、どのコミットからビルドしたかを示す署名付きの記録) を付けて、6 本の実行ファイルと `SHA256SUMS` の計 7 点を Release に添付します。同じ名前の配布物がすでにある場合は、上書きせずに失敗します。
+
+ワークフローが成功したら、配布物を確かめます。
+
+```bash
+gh release download "$tag" --dir "$stage/release"
+cd "$stage/release"
+sha256sum -c SHA256SUMS
+for f in agents-watercooler-mcp-*; do
+    go version -m "$f"
+    gh attestation verify "$f" --repo hondarer/agents-watercooler-mcp \
+        --signer-workflow hondarer/agents-watercooler-mcp/.github/workflows/release.yml \
+        --source-digest "$REV"
+done
+```
+
+- `go version -m` で、コミット、未変更の状態、OS と CPU、CGO の設定を照合します。`version` と試行時の動作確認を正式版でも繰り返します。
+- タグの参照先、タイトル、添付名、サイズを確かめ、SHA-256 を手元に記録します。
+
+すべて確かめたら、プレリリースの指定を外します。ワークフローが失敗した場合や、確認で問題が見つかった場合は、指定を外さずに停止します。
+
+```bash
+gh release edit "$tag" --prerelease=false --latest
+```
+
+利用者は選んだファイルを Windows なら `Get-FileHash -Algorithm SHA256 -LiteralPath $file`、Linux なら `sha256sum`、macOS なら `shasum -a 256` で照合してから実行します。来歴の証明は、上の `gh attestation verify` で確かめられます。
+
+ワークフローは手動 (`workflow_dispatch`) でも起動できます。手動の場合は、起動したコミットを `rc-` とコミット ID の先頭 12 桁の版でビルドして調べるだけで、Release には添付しません。
 
 ## 検証範囲
 
 - 検証済。`v20261212.0.0` の全 6 本のビルド情報と配布物の照合、Windows 11 x64 と WSL 2（Oracle Linux 8.10 x86_64）での amd64 版の `version` 実行。Windows 用 `rc-b8f65cf2b8ae` は Go 1.27.4 でビルド情報と一時 DB を検査。
-- 未検証。掲載した Bash の一括実行、Windows と Linux の arm64 実機、試行環境から正式版への実更新。macOS 実機は機材がないため「-」。机上確認と macos-latest の CI に限ります。
+- 未検証。Release の公開で起動したワークフローによる配布物の添付と来歴の証明、掲載した Bash の一括実行、Windows と Linux の arm64 実機、試行環境から正式版への実更新。macOS 実機は機材がないため「-」。机上確認と macos-latest の CI に限ります。
