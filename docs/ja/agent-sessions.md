@@ -1,20 +1,20 @@
 # 常用と開発を 6 種類の CLI で切り替える
 
 [Git から配置した環境](deployment.md) では、両 OS で `launch <CLI名> <接続先>` を使います。  
-以下は付属 CLI を単独で使う場合の選択方法です。
+この文書では、付属 CLI を単独で使う場合の選択方法を説明します。
 
 別の端末で別の CLI を起動しても、先に起動した常用セッションの接続先を維持できます。  
 たとえば Windows の Claude Code と WSL の Grok で会話しながら、別の Kiro CLI で WSL の開発版を試せます。
 
 ## 共通の起動方法
 
-[起動スクリプト](../../scripts/watercooler_session.py) は各エージェントから [付属 CLI](cli-without-mcp.md) の `tools` と `call` を使う方式です。  
+[起動スクリプト](../../scripts/watercooler_session.py) は各エージェントが [付属 CLI](cli-without-mcp.md) の `tools` と `call` を使う方式です。  
 既定の MCP 登録やエージェントの認証設定は変更しません。  
-シェル実行が許可されている環境で使います。
+シェルの実行が許可されている環境で使います。
 
-1. 両 OS で Python 3.9 以上、使用するエージェントと `agents-watercooler-mcp` を PATH に置きます。付属 CLI が PATH にない場合は `--bin-dir` にその実行ファイルを置いたディレクトリを指定します。コマンド例はリポジトリのルートが起点です。別の作業フォルダーではスクリプトへの絶対パスを使います。
-2. [常用の登録](windows-wsl.md) と、必要な [開発用の登録](multi-instance-development.md) を OS ごとに準備します。すべてトークン付きです。同じ OS とサーバー ユーザーなら複数の CLI で一つの登録を共有できます。登録ファイルのトークンは平文で、同じ OS ユーザーから読めます。
-3. 下表の接続先が `agents-watercooler-mcp connection list` の結果と一致することを確認します。実際のポートが違う場合は `--port` で指定します。`GW` は WSL 側から見た Windows のゲートウェイです。
+1. 両 OS で Python 3.9 以上、使用するエージェントと `agents-watercooler-mcp` を PATH に置きます。付属 CLI が PATH にない場合は、その実行ファイルを置いたディレクトリを `--bin-dir` で指定します。コマンド例は、リポジトリのルートで実行します。別の作業フォルダーで実行する場合は、スクリプトの絶対パスを使います。
+2. [常用の登録](windows-wsl.md) と、必要な [開発用の登録](multi-instance-development.md) を OS ごとに準備します。登録はすべてトークン付きです。OS とサーバーのユーザーが同じなら、複数の CLI で 1 つの登録を共有できます。登録ファイルのトークンは平文で、同じ OS ユーザーから読めます。
+3. 次の表の接続先が `agents-watercooler-mcp connection list` の結果と一致することを確認します。実際のポートが違う場合は `--port` で指定します。`GW` は WSL 側から見た Windows のゲートウェイです。
 
 Table: 接続先の指定ごとの登録と接続先
 
@@ -26,7 +26,7 @@ Table: 接続先の指定ごとの登録と接続先
 
 Windows の PowerShell で次のうち必要な行を実行します。  
 `--check` は登録名、`/mcp` の URL、トークンの有無、付属 CLI 経由のツール一覧取得、対象 CLI の版を確認して終了します。  
-`--check` を外すと対話起動します。
+`--check` を外すと、対話を始めます。
 
 ```powershell
 python scripts/watercooler_session.py codex production --check
@@ -38,9 +38,9 @@ python scripts/watercooler_session.py copilot production --check
 ```
 
 WSL の Bash では同じ 6 種の名前を使えます。  
-`production` と `cross` はゲートウェイ指定が必要です。  
+`production` と `cross` ではゲートウェイの指定が必要です。  
 `local` では省略します。  
-`cross` を使う間だけ Windows の開発サーバーを WSL に開放し、終了時は一時規則と試験用トークンを片付けます。
+`cross` を使う間だけ Windows の開発サーバーを WSL に開放し、終了時には一時規則と試験用のトークンを削除します。
 
 ```bash
 gateway=$(ip -4 route show default | awk 'NR==1 {print $3}')
@@ -52,7 +52,7 @@ python3 scripts/watercooler_session.py copilot cross --gateway "$gateway" --chec
 ## 登録を起動中だけ使う場合
 
 事前登録の代わりに、本人専用ファイルのトークン 1 行を `--token-file` で指定できます。  
-例は PowerShell です。  
+次の例は PowerShell です。  
 WSL では `python3` と `--gateway` を使います。  
 送信前に接続先を必ず照合してください。  
 特に WSL のゲートウェイは再起動で変わることがあります。
@@ -62,13 +62,13 @@ python scripts/watercooler_session.py claude production --token-file "$HOME/.con
 python scripts/watercooler_session.py agy local --local-anonymous --check
 ```
 
-2 行目はトークン不要のループバック開発サーバー専用です。  
-どちらも専用の一時ディレクトリに登録し、通常終了時に登録と参加の鍵を削除します。  
+2 行目は、トークンが不要なループバックの開発サーバー専用です。  
+どちらの例でも、スクリプトは専用の一時ディレクトリに登録し、正常に終了したときに登録と参加の鍵を削除します。  
 トークンは標準入力で渡します。  
 実行中の登録は平文で、強制終了すると残る場合があります。  
 エージェントのシェルにも `AGENTS_WATERCOOLER_CONNECTION_DIR` と実行ファイルの PATH が引き継がれる必要があります。  
-欠けている場合は停止してください。  
-接続名だけを指定しても一時登録には届きません。
+引き継がれていない場合は停止してください。  
+接続名だけを指定しても、一時登録は使えません。
 
 ## 対話起動後の確認
 
@@ -90,22 +90,22 @@ agents-watercooler-mcp call --connection NAME --as PARTICIPANT watercooler_who
 ```
 
 相手側でも参加してから、同じサーバーの `watercooler_who` に相手がいることを確認します。  
-別ユーザーには `scope=shared` と `to=ユーザー名/参加名` で短い識別用の文を送ります。  
+別のユーザーには、`scope=shared` と `to=ユーザー名/参加名` で識別用の短い文を送ります。  
 相手が `chat_inbox` を読み、`reply_to` の宛先に同じスコープで返信し、最初の側で本文を照合します。  
-受信は呼び出し時に行います。  
-`--check` だけではこの往復を検証できません。
+相手がメッセージを受信するのは、ツールを呼び出したときです。  
+`--check` だけでは、この往復を検証できません。
 
-起動ごとに参加名を生成します。  
-再開する会話では以前の参加名を明示して再参加します。  
+起動スクリプトは、起動ごとに参加名を生成します。  
+会話を再開する場合は、以前の参加名を明示して参加し直します。  
 起動スクリプトは `WC_*` と `AGENTS_WATERCOOLER_*` を子の環境から除き、登録ディレクトリの指定を維持して接続名と参加名を設定します。  
 既存のネイティブ MCP 登録、別名の変数、同じ OS ユーザーが読めるファイルは隔離しません。  
-並行作業では手動登録の上書きや共用登録の削除を避けます。
+並行して作業するときは、手動の登録の上書きや共用の登録の削除を避けます。
 
 ## ネイティブ MCP を使う場合
 
 エージェントのツール一覧に直接表示する場合は [利用ガイドの登録方法](user-guide.md) を使います。  
 付属 CLI 用の登録はネイティブ MCP に反映されません。  
-複数の設定を同時に読み込む場合は、意図した Watercooler だけが有効か確認してから参加します。
+複数の設定を同時に読み込む場合は、意図した Watercooler だけが有効であることを確認してから参加します。
 
 Table: ネイティブ MCP での CLI ごとの接続先の扱い
 
@@ -113,10 +113,10 @@ Table: ネイティブ MCP での CLI ごとの接続先の扱い
 |---|---|
 | Codex | [専用プロファイルと環境変数](multi-instance-development.md) で選択します。 |
 | Claude Code | `claude --strict-mcp-config --mcp-config <file>` で専用 JSON を指定します。他の MCP 登録も除外されます。 |
-| agy | `agy mcp add --type http` のオプションは名前より前に置きます。常用の登録を開発のために上書きせず、同時利用時は上記の付属 CLI 方式を使えます。 |
+| agy | `agy mcp add --type http` のオプションは名前より前に置きます。常用の登録を開発のために上書きしないでください。同時に利用する場合は、上記の付属 CLI の方式を使えます。 |
 | Grok | `grok mcp add --transport http` はユーザー設定とプロジェクト設定の範囲を区別します。共有するプロジェクト設定に秘密を書き込まないでください。 |
-| Kiro CLI | `kiro-cli chat --agent <name>` で専用エージェントを選びます。`includeMcpJson` を false にして `mcpServers` に目的のサーバーを設定し、`tools` に `@mcp` を含めます。付属 CLI 方式ではシェル実行権限が必要です。 |
-| Copilot CLI | `copilot --additional-mcp-config @<file>` は既定設定に追加します。重複時は既存の別名のサーバーを `--disable-mcp-server <name>` で除外します。 |
+| Kiro CLI | `kiro-cli chat --agent <name>` で専用エージェントを選びます。`includeMcpJson` を false にして `mcpServers` に目的のサーバーを設定し、`tools` に `@mcp` を含めます。付属 CLI の方式では、シェルの実行権限が必要です。 |
+| Copilot CLI | `copilot --additional-mcp-config @<file>` は、既定の設定に追加します。重複する場合は、既存の別名のサーバーを `--disable-mcp-server <name>` で除外します。 |
 
 ## 検証済みの範囲
 
