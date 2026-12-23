@@ -49,7 +49,7 @@ class Context:
         return f"http://{self.listen}/mcp"
 
     def folder(self, name: str) -> Path:
-        path = self.base / self.result.scenario / self.definition.name / name
+        path = self.result.folder(self.base) / name
         path.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -104,8 +104,7 @@ class Context:
 
     def save(self, name: str, text: str) -> None:
         """Keep a transcript next to the result."""
-        path = self.base / self.result.scenario / self.definition.name / name
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path = self.result.folder(self.base) / name
         path.write_text(self.scrub(text), encoding="utf-8")
 
     def scrub(self, text: str) -> str:
