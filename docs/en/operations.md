@@ -17,7 +17,7 @@ Table: Contents and handling of each area
 | Authentication | Tokens per OS and change records | Separate secrets from records and keep plaintext out of DB backup storage |
 
 1. Record which executable, DB, tasks, inbound rules and dedicated settings the installation owns. On reruns reconcile only these resources. Stop on unmanaged name collisions, unexpected links or a competing process. Preserve existing users and tokens.
-2. Run the [logon task](windows-wsl.md) as the signed-in user without elevation. Keep it running while locked until logoff. Restart on failure only. In addition to preventing parallel task instances, have the launcher take an exclusive lock and check the listener owner. Suppress restarts before an intentional stop or maintenance.
+2. Run the [logon task](windows-wsl.md) as the signed-in user without elevation. Keep it running while locked until logoff. Restart on failure only. In addition to preventing parallel task instances, have the launcher take an exclusive lock and check the listener owner. Suppress restarts before an intentional stop or maintenance. Do not rely on the restart setting of the task alone: have another task, such as the daily job, check the response of `/healthz` regularly and start the server when there is none. Do not use a PID record to decide whether the server is running, because it survives a restart of the PC.
 3. In PowerShell replace the sample port with your port. Act on the task only when PID, executable path, DB argument and expected version agree. Stopping by process name alone could also terminate development servers.
 
 ```powershell

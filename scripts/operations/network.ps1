@@ -14,7 +14,6 @@ if($Action -eq 'Remove'){
 if($Cidr -notmatch '^\d+\.\d+\.\d+\.\d+/\d+$'){throw 'Invalid subnet'}
 $nic=@(Get-NetIPAddress -IPAddress $Gateway.IPAddressToString -AddressFamily IPv4 | Where-Object {$_.InterfaceAlias -like 'vEthernet (WSL*'})
 if($nic.Count -ne 1){throw 'WSL adapter mismatch'}
-$alias=$nic[0].InterfaceAlias
 foreach($profile in 1,2,4){
     if(!$policy.FirewallEnabled($profile) -or $policy.DefaultInboundAction($profile) -ne 0){throw 'Check default inbound policy'}
 }
@@ -37,7 +36,9 @@ foreach($rule in $possible){
 if($Action -eq 'Audit'){exit 0}
 if($Action -eq 'Apply'){
     if($managed.Count){Remove-NetFirewallRule -Name $name}
-    New-NetFirewallRule -Name $name -DisplayName $name -Description $owner -Direction Inbound -Action Allow -Protocol TCP -Program $Exe -LocalPort $Port -LocalAddress $Gateway.IPAddressToString -RemoteAddress $Cidr -InterfaceAlias $alias -Profile Any | Out-Null
+    # Windows stores an interface as a GUID, and WSL gets a new adapter after a restart.
+    # The gateway address limits the rule to that adapter without going stale.
+    New-NetFirewallRule -Name $name -DisplayName $name -Description $owner -Direction Inbound -Action Allow -Protocol TCP -Program $Exe -LocalPort $Port -LocalAddress $Gateway.IPAddressToString -RemoteAddress $Cidr -Profile Any | Out-Null
 }
 $r=Get-NetFirewallRule -PolicyStore ActiveStore -Name $name -ErrorAction SilentlyContinue
 if(!$r){exit 10}
@@ -48,5 +49,5 @@ $program=$r | Get-NetFirewallApplicationFilter
 $prefix=[int]$Cidr.Split('/')[1]
 $mask=(0..3 | ForEach-Object {[int](256-[Math]::Pow(2,8-[Math]::Min(8,[Math]::Max(0,$prefix-8*$_))))}) -join '.'
 $alternate=$Cidr.Split('/')[0]+'/'+$mask
-if($r.Description -ne $owner -or $r.Action -ne 'Allow' -or $r.Direction -ne 'Inbound' -or $r.Enabled -ne 'True' -or $r.Profile -ne 'Any' -or $ports.Protocol -ne 'TCP' -or ($ports.LocalPort -join ',') -ne "$Port" -or ($iface.InterfaceAlias -join ',') -ne $alias -or $program.Program -ne $Exe -or ($addr.LocalAddress -join ',') -ne $Gateway.IPAddressToString -or ($addr.RemoteAddress -join ',') -notin @($Cidr,$alternate)){exit 10}
+if($r.Description -ne $owner -or $r.Action -ne 'Allow' -or $r.Direction -ne 'Inbound' -or $r.Enabled -ne 'True' -or $r.Profile -ne 'Any' -or $ports.Protocol -ne 'TCP' -or ($ports.LocalPort -join ',') -ne "$Port" -or ($iface.InterfaceAlias -join ',') -ne 'Any' -or $program.Program -ne $Exe -or ($addr.LocalAddress -join ',') -ne $Gateway.IPAddressToString -or ($addr.RemoteAddress -join ',') -notin @($Cidr,$alternate)){exit 10}
 exit 0

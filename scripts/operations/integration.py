@@ -111,9 +111,13 @@ def firewall(action, net, exe, port=PORT):
             HERE / "network.ps1",
             *params,
         ],
+        capture_output=True,
         creationflags=HIDDEN,
     )
-    check(proc.returncode in (0, 10), "Firewall audit failed")
+    reason = proc.stderr.decode("oem", errors="replace").strip().partition("\n")[0]
+    check(
+        proc.returncode in (0, 10), "Firewall audit failed: " + reason.strip()[:200]
+    )
     return proc.returncode == 0
 
 
@@ -233,11 +237,10 @@ def verify_wsl(s):
 
 
 def verify_network(s):
+    # Asking WSL for its network also starts it, which creates the adapter.
     n = net()
-    check(
-        n == read(s.state / "network.json") and firewall("Check", n, s.exe),
-        "Repair NAT before starting",
-    )
+    check(n == read(s.state / "network.json"), "WSL network changed: use nat apply")
+    check(firewall("Check", n, s.exe), "Inbound rule changed: use nat apply")
 
 
 def configure(s, apply=False):
