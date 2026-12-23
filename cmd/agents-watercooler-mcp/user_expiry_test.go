@@ -157,11 +157,15 @@ func TestUserExpiryKeepsToken(t *testing.T) {
 		t.Errorf("list after expiry --never: %q", cols)
 	}
 
-	// Unknown users and local fail like the other commands.
-	for name, want := range map[string]string{"nobody": "no such user", store.LocalUser: "reserved", "Bad/Name": "invalid user name"} {
-		code, stdout, stderr := user("expiry", name, "--never", "--db", db)
-		if code != 1 || stdout != "" || !strings.Contains(stderr, want) {
-			t.Errorf("expiry %s: %d %q %q", name, code, stdout, stderr)
+	// Unknown users fail; local and an invalid name are wrong usage, as in the other commands.
+	for _, tc := range []struct {
+		name string
+		code int
+		want string
+	}{{"nobody", 1, "no such user"}, {store.LocalUser, 2, "reserved"}, {"Bad/Name", 2, "invalid user name"}} {
+		code, stdout, stderr := user("expiry", tc.name, "--never", "--db", db)
+		if code != tc.code || stdout != "" || !strings.Contains(stderr, tc.want) {
+			t.Errorf("expiry %s: %d %q %q", tc.name, code, stdout, stderr)
 		}
 	}
 	if code, _, stderr := user("expiry", "alice", "--never", "--db", filepath.Join(t.TempDir(), "none.db")); code != 1 || !strings.Contains(stderr, "does not exist") {

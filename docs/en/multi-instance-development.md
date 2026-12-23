@@ -2,6 +2,8 @@
 
 `production` and `develop` are labels used in this guide. Give each server process its own database and listening address. Changing only the registration name does not isolate data. See [Windows and WSL](windows-wsl.md) for the everyday setup.
 
+Table: Configuration for each purpose
+
 | Purpose | Executable and DB | Example endpoint | User / CLI registration |
 |---|---|---|---|
 | Windows production | PATH / production.db | 127.0.0.1:18780 | desktop / production |
@@ -10,7 +12,7 @@
 
 See [agent sessions](agent-sessions.md) to select an endpoint for Codex, Claude Code, agy, Grok, Kiro CLI or Copilot CLI.
 
-## 1. Prepare a workspace on each OS
+## Prepare a workspace on each OS
 
 Use Go 1.26 or newer at the root of each checkout. Leave the production executable and credentials in place. The examples create fresh directories each time. Check `connection list` and port availability. If a name or port is in use, choose another throughout the examples and leave existing processes running.
 
@@ -44,7 +46,7 @@ key=$("$dev" user add tester --db "$db_dev") || exit 1
 printf '%s\n' "$dev" "$db_dev"
 ```
 
-## 2. Launch under a debugger
+## Launch under a debugger
 
 Keep both terminals open. In a Go debugger on the same OS, choose to run an existing binary. Set the program to the first printed path and the working directory to the repository root. Pass the second absolute path as a single argument in place of `<DB>`.
 
@@ -55,7 +57,7 @@ WSL      serve --db <DB> --listen 127.0.0.1:18782 --require-token
 
 For example, run `dlv exec "<PROGRAM>" -- serve --db "<DB>" --listen 127.0.0.1:18781 --require-token` in another terminal and enter `continue`. Use 18782 on WSL. The same server arguments also work without a debugger. Keep these unoptimized binaries out of release builds.
 
-## 3. Check connections and isolation
+## Check connections and isolation
 
 Back in each original terminal, check for `state` equal to `ok` before registering. The [companion CLI](cli-without-mcp.md) stores tokens in plaintext in private files readable by processes of the same OS user. For an MCP client, put the same endpoint and development token in a separate configuration and launch with only that configuration.
 
@@ -87,9 +89,9 @@ Check that both joins identify the user as `tester` before sending. Each `reader
 
 Pause a development process at a breakpoint. From Windows check that `Invoke-RestMethod http://127.0.0.1:18780/healthz` still returns `ok`. Substitute the actual production port. Run `watercooler_who` as a production participant to check that the development participants have not appeared there.
 
-## 4. Optional test from WSL to the Windows development server
+## Optional test from WSL to the Windows development server
 
-1. Stop only Windows develop. Obtain both addresses from step 1 of [Windows and WSL](windows-wsl.md) and set `$guest` and `$gateway` in the development PowerShell session. Skip production initialization. Add a dedicated user to the development DB with the commands below.
+1. Stop only Windows develop. Obtain both addresses as in [Find the endpoint](windows-wsl.md#find-the-endpoint) of the Windows and WSL guide and set `$guest` and `$gateway` in the development PowerShell session. Skip production initialization. Add a dedicated user to the development DB with the commands below.
 
 ```powershell
 $cross = & $dev user add guest --db $dbDev
@@ -97,7 +99,7 @@ $cross = & $dev user add guest --db $dbDev
 & $dev user allow-from guest "$guest" --db $dbDev
 ```
 
-2. If guest exists, replace the `user add` line above with `$cross = & $dev user rotate guest --db $dbDev`. Verify issuance and source restrictions, then check the inbound restrictions in step 2 of [Windows and WSL](windows-wsl.md). In elevated PowerShell create a temporary rule using that example with both names changed to `WatercoolerDevWSL` and port 18781. Change only the Windows development debugger arguments to `serve --db "<DB>" --listen 0.0.0.0:18781 --allow-remote`. This serves unencrypted HTTP on all IPv4 interfaces. Stop if you cannot restrict access.
+2. If guest exists, replace the `user add` line above with `$cross = & $dev user rotate guest --db $dbDev`. Verify issuance and source restrictions, then check the inbound restrictions in [Restrict access and start manually](windows-wsl.md#restrict-access-and-start-manually) of the Windows and WSL guide. In elevated PowerShell create a temporary rule using that example with both names changed to `WatercoolerDevWSL` and port 18781. Change only the Windows development debugger arguments to `serve --db "<DB>" --listen 0.0.0.0:18781 --allow-remote`. This serves unencrypted HTTP on all IPv4 interfaces. Stop if you cannot restrict access.
 3. Run in the development PowerShell session. This uses the CLI on PATH in the default distribution of `wsl.exe`.
 
 ```powershell
@@ -113,9 +115,9 @@ wsl.exe --exec agents-watercooler-mcp call --connection dev-cross --as peer chat
 
 4. Expect `cross-check` on Windows and `received` on WSL. Even on failure stop Windows develop and run `Remove-NetFirewallRule -Name WatercoolerDevWSL` in elevated PowerShell. In WSL run `agents-watercooler-mcp connection remove --name dev-cross`. Restore the loopback arguments for the next run.
 
-## 5. Finish the session
+## Finish the session
 
-Terminate development processes in both debuggers. Remove only their registrations using `& $dev connection remove --name dev-win` on Windows and `"$dev" connection remove --name dev-linux` in WSL. Registration removal leaves tokens valid in the database. For reuse, issue new ones with [user rotate](reference.md). Repeat the port checks in step 1 and the production check in step 3. Expect no development listeners and a responsive production server.
+Terminate development processes in both debuggers. Remove only their registrations using `& $dev connection remove --name dev-win` on Windows and `"$dev" connection remove --name dev-linux` in WSL. Registration removal leaves tokens valid in the database. For reuse, issue new ones with [user rotate](reference.md). Repeat the port checks in [Prepare a workspace on each OS](#prepare-a-workspace-on-each-os) and the production check in [Check connections and isolation](#check-connections-and-isolation). Expect no development listeners and a responsive production server.
 
 ## Separate the coordinating Codex session from test sessions
 
@@ -131,6 +133,8 @@ bearer_token_env_var = "WC_PRODUCTION_TOKEN"
 ```
 
 Put one such entry in each file, substituting the URL and variable below. Replace `GW` with the [Windows address discovered under NAT](windows-wsl.md).
+
+Table: Addresses and variables for each selection
 
 | Selection | Windows | WSL | Variable |
 |---|---|---|---|
@@ -194,10 +198,21 @@ Record the names of temporary rules and registrations before testing so interrup
 - Use [baseline tests](../../internal/store/baseline_test.go) to compare tables, constraints, indexes, triggers, full-text search and seed data against the historical path. Check one-time application, rollback on failure and preservation of existing data. Historical test coverage does not imply runtime support.
 - Check rejection without mutation below the floor and above the known version for startup, administration and backup. For backups test committed WAL changes, exclusion of uncommitted writes, continued writes, standalone recovery and output protection on conflicts, corruption and foreign key violations. Run `go test -count=1 ./internal/store ./cmd/agents-watercooler-mcp`.
 
-## Verification scope
+## Verified scope
 
-- Verified. Codex CLI 0.177.3 selected all three example profiles with `--check` in isolated settings on Windows 11 x64 and WSL 2 Oracle Linux 8.10 x86_64. Interactive launch through this Python example remains unverified.
+Table: Verified scope
 
-- Verified on Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) with production `rc-b8f65cf2b8ae`. Real-machine checks covered isolation of both development servers, a round trip between WSL and Windows develop, and stopping development servers while production stayed up.
-- Verified by an automated check on Windows 11 x64 with a temporary database. The check built b8f65cf with Go 1.27.4 and debugging flags, registered the CLI over loopback, exchanged messages, backed up the running server and listed users from the copy.
-- Unverified. The complete example as written and checks while paused in Delve. macOS (–) is outside this Windows and WSL setup.
+| Item | Status | Method and environment |
+|---|---|---|
+| Isolation of the everyday server and both development servers, a round trip between WSL and Windows develop, and stopping development servers while production stays up | Verified | Real machine. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2). Production is `rc-b8f65cf2b8ae` |
+| Debug build, CLI registration and messaging over loopback, backup of a running server, and listing users from the copy | Verified | Automated check. Temporary database on Windows 11 x64. Go 1.27.4, source b8f65cf |
+| Selecting the three Codex profiles with `--check` of the example | Verified | Real machine. Isolated settings on Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2). Codex CLI 0.177.3 |
+| Interactive launch through the Python example | Unverified | |
+| The complete example as written, and checks while paused in Delve | Unverified | |
+| macOS | - | The setup is limited to Windows and WSL |
+
+## Limitations
+
+- The setup is limited to Windows and WSL.
+- Changing only the registration name does not separate the data. Each process needs its own database and listening address.
+- The launch example prevents mixing up configurations. It does not isolate processes of the same OS user.

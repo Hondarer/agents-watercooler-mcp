@@ -1322,6 +1322,24 @@ class VerifyRunTest(unittest.TestCase):
         self.assertEqual(result["status"], "done")
         self.assertTrue(result["values"]["finished"])
 
+    def test_each_trial_keeps_its_records_apart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            contexts = [Context(definition=DEFINITIONS["codex"], base=base, binary="unused", listen="127.0.0.1:9",
+                                result=Result(scenario="1-shutdown-notice", agent="codex", trial=n))
+                        for n in (1, 2)]
+            for ctx in contexts:
+                ctx.save("screen.txt", f"trial {ctx.result.trial}")
+                (ctx.folder("server") / "watercooler.db").write_text(str(ctx.result.trial), encoding="utf-8")
+                ctx.folder("work")
+                ctx.result.write(base)
+            first = base / "1-shutdown-notice" / "codex"
+            for number, folder in ((1, first), (2, first / "trial-2")):
+                self.assertEqual((folder / "screen.txt").read_text(encoding="utf-8"), f"trial {number}")
+                self.assertEqual((folder / "server" / "watercooler.db").read_text(encoding="utf-8"), str(number))
+                self.assertTrue((folder / "work").is_dir())
+                self.assertTrue((folder / "result.json").is_file())
+
     def test_result_folder_holds_result_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

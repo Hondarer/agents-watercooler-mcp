@@ -332,7 +332,7 @@ A が選ばれました。固定の 60 日にし、忘却の設定に関係な�
 **Context**
 
 - **経緯と背景**: BL-011 は、メッセージの一覧 (送達状態を含む) を管理コマンドで表示する課題です。今の管理コマンドの一覧 (`session list`、`memory list`、`user list`) は、見出しの行が付いたタブ区切りの表です。本文と、受信者ごとの送達の時刻は、`export` の Markdown で読めます。
-- **根拠資料**: [cmd/agent-lounge-mcp/admin.go](../../../cmd/agent-lounge-mcp/admin.go)。[internal/store/admin.go](../../../internal/store/admin.go) の 130 行目から (書き出し用の取得)。
+- **根拠資料**: [cmd/agent-lounge-mcp/admin.go](../../../cmd/agents-watercooler-mcp/admin.go)。[internal/store/admin.go](../../../internal/store/admin.go) の 130 行目から (書き出し用の取得)。
 - **各案の具体例**:
 
 ```text
@@ -774,7 +774,7 @@ A が選ばれました。確定済みの割引をそのまま引き継ぎます
 **Context**
 
 - **経緯と背景**: 今のセッション名は、英数字と `.`、`_`、`-`、`@` の 1 文字以上 64 文字以下です (`^[A-Za-z0-9._@-]{1,64}$`)。BL-014 は、日本語の役割名 (例: 「レビュー担当」) を使えるようにする課題です。対策元の残課題一覧は、「Unicode の文字と数字、および今の記号」に広げ、制御文字と空白を拒否する案を挙げています。
-- **根拠資料**: [internal/tools/lounge.go](../../../internal/tools/lounge.go) の 29 行目。
+- **根拠資料**: [internal/tools/lounge.go](../../../internal/tools/watercooler.go) の 29 行目。
 - **各案の具体例**:
 
 | 名前 | A | B | C |
@@ -879,7 +879,7 @@ A が選ばれました。再点検の結果、NFC だけでは、全角と半�
 **Context**
 
 - **経緯と背景**: BL-047 は、MCP サーバーを登録できないエージェントが、シェルのコマンドだけでツールを呼べるようにする課題です。先行する実装 (host-shell-mcp) は、`host-shell session start|status|list|stop`、`host-shell tools`、`host-shell call TOOL ...` です。このリポジトリには、すでに管理コマンド `session list` と `session remove` があり、データベースのセッション (参加の記録) を一覧し、削除します。対策元の残課題一覧の例 (`session start`、`session stop`、`list`) は、この名前と重なります。
-- **根拠資料**: [cmd/agent-lounge-mcp/admin.go](../../../cmd/agent-lounge-mcp/admin.go) の `runSession`。host-shell-mcp の `docs/ja/cli-without-mcp.md` の「セッションの状態と終了」。
+- **根拠資料**: [cmd/agent-lounge-mcp/admin.go](../../../cmd/agents-watercooler-mcp/admin.go) の `runSession`。host-shell-mcp の `docs/ja/cli-without-mcp.md` の「セッションの状態と終了」。
 - **各案の具体例**:
 
 ```bash
@@ -1873,7 +1873,7 @@ B が選ばれました (推奨の A とは異なります)。ユーザー名も
 **Context**
 
 - **経緯と背景**: [Q-016](#q-016-空間ごとの起動オプションの書式) の再点検で見つけた論点です。今の `memory list` は、サーバーとは別のプロセスで、データベースのファイルを直接開きます。忘却の設定はサーバーの起動オプションにしかないため、利用者が同じ値を `memory list` にも渡します (使い方の表示に「サーバーが使う値を渡してください」とあります)。渡し忘れると、既定値で計算した、サーバーとは異なる状態を表示します。
-- **根拠資料**: [cmd/agent-lounge-mcp/admin.go](../../../cmd/agent-lounge-mcp/admin.go) の `memoryUsage` (213 行目から)。
+- **根拠資料**: [cmd/agent-lounge-mcp/admin.go](../../../cmd/agents-watercooler-mcp/admin.go) の `memoryUsage` (213 行目から)。
 - **判断の影響**: BL-034 で、設定が 3 つから最大 12 (共通の 3 つと、種類ごとの 9 つ) に増えます。A では、利用者が最大 12 のオプションを、サーバーと `memory list` の両方に同じ値で書きます。B では、サーバーが起動の時点で、有効な設定をデータベースに記録し、`memory list` はその記録を既定値に使います (オプションを渡した場合は、その値を優先します)。B は、スキーマの新しいスクリプト (設定を記録するテーブル) が要ります。
 
 **Answer**

@@ -2,43 +2,57 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/netip"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/hondarer/agents-watercooler-mcp/internal/auth"
+	"github.com/hondarer/agents-watercooler-mcp/internal/cmdline"
 	"github.com/hondarer/agents-watercooler-mcp/internal/config"
 	"github.com/hondarer/agents-watercooler-mcp/internal/netsrc"
 	"github.com/hondarer/agents-watercooler-mcp/internal/store"
 )
 
-// Exit codes of the user subcommand.
 const (
-	exitOK    = 0
-	exitFail  = 1 // the command could not be done: no such user, an invalid name, a database error
-	exitUsage = 2 // the command line is malformed
+	exitOK   = cmdline.ExitOK
+	exitFail = cmdline.ExitFailure
 )
 
-func userUsage(w io.Writer) {
-	fmt.Fprintln(w, "usage: agents-watercooler-mcp user add <name> [--admin] [--expires-in DURATION] [--db FILE]  create a user and print its token")
-	fmt.Fprintln(w, "       agents-watercooler-mcp user role <name> (admin|member) [--db FILE]                    change the role of a user")
-	fmt.Fprintln(w, "       agents-watercooler-mcp user allow-from <name> (<addr|CIDR>... | --any) [--db FILE]   replace the addresses a token may connect from")
-	fmt.Fprintln(w, "       agents-watercooler-mcp user list [--db FILE]                                         list the users")
-	fmt.Fprintln(w, "       agents-watercooler-mcp user rotate <name> [--expires-in DURATION] [--db FILE]        print a new token; the old one stops working")
-	fmt.Fprintln(w, "       agents-watercooler-mcp user expiry <name> (--in DURATION | --never) [--db FILE]      change only the expiry of the token")
-	fmt.Fprintln(w, "       agents-watercooler-mcp user remove <name> --yes [--db FILE]                          delete the user, its sessions, messages and memories")
-	fmt.Fprintf(w, "%s The name local is reserved. The commands open the database file directly and work while a server uses it.\n", store.UserNameRule)
-	fmt.Fprintln(w, "Put options before -- to pass a name starting with a hyphen.")
-	fmt.Fprintln(w, "A DURATION is counted from now and is at least 1s, such as 90d, 1d12h or 36h (d is 24 hours). "+
-		"Without --expires-in, the token does not expire; user rotate does not keep the expiry of the previous token.")
-	fmt.Fprintln(w, "user allow-from replaces the whole list and prints it in canonical form. --any clears it. "+
-		"user list shows a cleared list as - in ALLOW_FROM.")
+// runner adapts a function that serves several commands of a group to cmdline.Command.
+func runner(ctx context.Context, cmd string, run func(context.Context, string, *cmdline.Flags, []string, io.Writer, io.Writer) int) func(*cmdline.Flags, []string, io.Writer, io.Writer) int {
+	return func(flags *cmdline.Flags, args []string, stdout, stderr io.Writer) int {
+		return run(ctx, cmd, flags, args, stdout, stderr)
+	}
+}
+
+const durationHelp = "A DURATION is counted from now and is at least 1s, such as 90d, 1d12h or 36h (d is 24 hours)."
+
+func userGroup(ctx context.Context) *cmdline.Group {
+	return &cmdline.Group{
+		Prog: "agents-watercooler-mcp user",
+		Commands: []cmdline.Command{
+			{Name: "add", Args: "<name> [--admin] [--expires-in DURATION] [--db FILE]", Summary: "create a user and print its token",
+				Details: store.UserNameRule + " The name local is reserved.\n" + durationHelp + " Without --expires-in, the token does not expire.",
+				Run:     runner(ctx, "add", runUser)},
+			{Name: "role", Args: "<name> (admin|member) [--db FILE]", Summary: "change the role of a user", Run: runner(ctx, "role", runUser)},
+			{Name: "allow-from", Args: "<name> (<addr|CIDR>... | --any) [--db FILE]", Summary: "replace the addresses a token may connect from",
+				Details: "It replaces the whole list and prints it in canonical form. --any clears it. user list shows a cleared list as - in ALLOW_FROM.",
+				Run:     runner(ctx, "allow-from", runUser)},
+			{Name: "list", Args: "[--db FILE]", Summary: "list the users", Run: runner(ctx, "list", runUser)},
+			{Name: "rotate", Args: "<name> [--expires-in DURATION] [--db FILE]", Summary: "print a new token; the old one stops working",
+				Details: durationHelp + " Without --expires-in, the token does not expire; the expiry of the previous token is not kept.",
+				Run:     runner(ctx, "rotate", runUser)},
+			{Name: "expiry", Args: "<name> (--in DURATION | --never) [--db FILE]", Summary: "change only the expiry of the token",
+				Details: durationHelp, Run: runner(ctx, "expiry", runUser)},
+			{Name: "remove", Args: "<name> --yes [--db FILE]", Summary: "delete the user, its sessions, messages and memories",
+				Details: "Without --yes, it prints what would be deleted, deletes nothing and exits with 1.", Run: runner(ctx, "remove", runUser)},
+		},
+		Notes: store.UserNameRule + " The name local is reserved.\n" +
+			"The commands open the database file directly and work while a server uses it.\n" +
+			"Put options before -- to pass a name starting with a hyphen.",
+	}
 }
 
 // expiryFlag is a duration flag of at least a second (see config.ParseDuration), and
@@ -96,27 +110,9 @@ func expiryGuidance(stderr io.Writer, name string, expiresAt time.Time) {
 	fmt.Fprintf(stderr, "The token of user %s expires at %s.\n", name, formatExpiry(expiresAt))
 }
 
-// runUser runs the user subcommand with its arguments (after "user") and returns the exit code.
-// Tokens are written to stdout only, everything else to stderr.
-func runUser(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		userUsage(stderr)
-		return exitUsage
-	}
-	cmd, args := args[0], args[1:]
-	switch cmd {
-	case "help", "-h", "-help", "--help":
-		userUsage(stdout)
-		return exitOK
-	case "add", "list", "role", "allow-from", "rotate", "expiry", "remove":
-	default:
-		fmt.Fprintf(stderr, "agents-watercooler-mcp: unknown user command %q\n", cmd)
-		userUsage(stderr)
-		return exitUsage
-	}
-
-	flags := flag.NewFlagSet("agents-watercooler-mcp user "+cmd, flag.ContinueOnError)
-	flags.SetOutput(stderr)
+// runUser runs one command of the user subcommand and returns the exit code. Tokens are written to
+// stdout only, everything else to stderr.
+func runUser(ctx context.Context, cmd string, flags *cmdline.Flags, args []string, stdout, stderr io.Writer) int {
 	db := flags.String("db", config.Default().DBPath, "SQLite database file")
 	var yes *bool
 	if cmd == "remove" {
@@ -137,93 +133,56 @@ func runUser(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case "allow-from":
 		flags.BoolVar(&allowAny, "any", false, "clear the list: the token may be used from any address")
 	}
-	pos, err := parseInterleaved(flags, args)
-	switch {
-	case errors.Is(err, flag.ErrHelp):
-		return exitOK
-	case err != nil:
-		return exitUsage // the flag package printed the error and the usage
-	}
-	if cmd == "expiry" && in.set == *never {
-		fmt.Fprintln(stderr, "agents-watercooler-mcp: user expiry takes one of --in DURATION and --never")
-		userUsage(stderr)
-		return exitUsage
+	pos, code, ok := flags.Parse(args, stdout, stderr)
+	if !ok {
+		return code
 	}
 	switch cmd {
 	case "list":
 		if len(pos) != 0 {
-			fmt.Fprintf(stderr, "agents-watercooler-mcp: user %s takes no argument\n", cmd)
-			userUsage(stderr)
-			return exitUsage
+			return flags.Fail(stderr, "takes no argument")
 		}
 	case "role":
 		if len(pos) != 2 {
-			fmt.Fprintln(stderr, "agents-watercooler-mcp: user role takes a user name and a role")
-			userUsage(stderr)
-			return exitUsage
+			return flags.Fail(stderr, "takes a user name and a role")
 		}
 	case "allow-from":
 		if len(pos) == 0 {
-			fmt.Fprintln(stderr, "agents-watercooler-mcp: user allow-from takes a user name")
-			userUsage(stderr)
-			return exitUsage
+			return flags.Fail(stderr, "takes a user name")
 		}
-		// One of an address list and --any. Both, and neither, are a malformed command.
 		if allowAny == (len(pos) > 1) {
-			fmt.Fprintln(stderr, "agents-watercooler-mcp: user allow-from takes one of addresses and --any")
-			userUsage(stderr)
-			return exitUsage
+			return flags.Fail(stderr, "takes one of addresses and --any")
 		}
 	default:
 		if len(pos) != 1 {
-			fmt.Fprintf(stderr, "agents-watercooler-mcp: user %s takes one user name\n", cmd)
-			userUsage(stderr)
-			return exitUsage
+			return flags.Fail(stderr, "takes one user name")
 		}
 	}
+	if cmd == "expiry" && in.set == *never {
+		return flags.Fail(stderr, "takes one of --in DURATION and --never")
+	}
+	var err error
 	if cmd != "list" {
-		pos[0], err = store.NormalizeManagedUser(pos[0])
-		if err != nil {
-			fmt.Fprintf(stderr, "agents-watercooler-mcp: %v\n", err)
-			return exitFail
+		if pos[0], err = store.NormalizeManagedUser(pos[0]); err != nil {
+			return flags.Fail(stderr, "%v", err)
 		}
 	}
-	// A role outside the two words is a malformed command. The name was checked first, so
-	// local is still the reserved-user error even when the role word is also wrong.
 	if cmd == "role" && pos[1] != store.RoleAdmin && pos[1] != store.RoleMember {
-		fmt.Fprintln(stderr, "agents-watercooler-mcp: user role takes admin or member")
-		userUsage(stderr)
-		return exitUsage
+		return flags.Fail(stderr, "the role is admin or member")
 	}
-	// An address that is not an address is a malformed command. It is checked before the
-	// database is opened, so a missing file is not the error that is reported. More entries
-	// than the limit is a command that could not be done, which stays exit 1. The name was
-	// checked first, so local is still the reserved-user error even with a bad address.
 	if cmd == "allow-from" && !allowAny {
 		if _, err := netsrc.Normalize(pos[1:]); err != nil {
-			fmt.Fprintf(stderr, "agents-watercooler-mcp: %v\n", err)
-			if errors.Is(err, netsrc.ErrTooManySources) {
-				return exitFail
-			}
-			userUsage(stderr)
-			return exitUsage
+			return flags.Fail(stderr, "%v", err)
 		}
-	}
-	if *db == "" {
-		fmt.Fprintln(stderr, "agents-watercooler-mcp: --db must not be empty")
-		return exitUsage
 	}
 	// Only add may create the database: the other commands act on users that must exist.
-	if cmd != "add" {
-		if _, err := os.Stat(*db); errors.Is(err, fs.ErrNotExist) {
-			fmt.Fprintf(stderr, "agents-watercooler-mcp: the database file %s does not exist: check --db\n", *db)
-			return exitFail
-		}
+	open := openExisting
+	if cmd == "add" {
+		open = openDatabase
 	}
-	st, err := store.Open(ctx, *db)
-	if err != nil {
-		fmt.Fprintf(stderr, "agents-watercooler-mcp: %v\n", err)
-		return exitFail
+	st, code := open(ctx, flags, *db, stderr)
+	if st == nil {
+		return code
 	}
 	defer st.Close()
 
@@ -252,39 +211,6 @@ func runUser(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitFail
 	}
 	return exitOK
-}
-
-// parseInterleaved parses flags that may come before or after the positional arguments, as in
-// "user add alice --db x.db", and returns the positional arguments.
-func parseInterleaved(flags *flag.FlagSet, args []string) ([]string, error) {
-	var pos []string
-	for len(args) > 0 {
-		arg := args[0]
-		if arg == "--" {
-			return append(pos, args[1:]...), nil
-		}
-		if arg == "-" || !strings.HasPrefix(arg, "-") {
-			pos = append(pos, arg)
-			args = args[1:]
-			continue
-		}
-
-		// Parse one option at a time so that -- ends option parsing only
-		// when it is not consumed as an option value.
-		option, _, hasValue := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
-		n := 1
-		if f := flags.Lookup(option); f != nil && !hasValue && len(args) > 1 {
-			boolean, ok := f.Value.(interface{ IsBoolFlag() bool })
-			if !ok || !boolean.IsBoolFlag() {
-				n++
-			}
-		}
-		if err := flags.Parse(args[:n]); err != nil {
-			return nil, err
-		}
-		args = args[n:]
-	}
-	return pos, nil
 }
 
 // tokenGuidance is written to stderr after a token is printed.

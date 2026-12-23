@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/hondarer/agents-watercooler-mcp/internal/auth"
+	"github.com/hondarer/agents-watercooler-mcp/internal/cmdline"
 	"github.com/hondarer/agents-watercooler-mcp/internal/config"
 	"github.com/hondarer/agents-watercooler-mcp/internal/connection"
 	"github.com/hondarer/agents-watercooler-mcp/internal/server"
@@ -153,7 +154,7 @@ type result struct {
 
 func runIn(ctx context.Context, input string, args ...string) result {
 	var out, stderr bytes.Buffer
-	code := watercoolercli.Run(ctx, args[0], args[1:], strings.NewReader(input), &out, &stderr)
+	code := (&cmdline.Group{Prog: "agents-watercooler-mcp", Commands: watercoolercli.Commands(ctx, strings.NewReader(input))}).Run(args, &out, &stderr)
 	return result{code, out.String(), stderr.String()}
 }
 

@@ -31,7 +31,7 @@ func user(args ...string) (int, string, string) {
 // userRaw runs the user subcommand without untabling its output.
 func userRaw(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := runUser(context.Background(), args, &stdout, &stderr)
+	code := userGroup(context.Background()).Run(args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -64,17 +64,17 @@ func TestUserCommands(t *testing.T) {
 		want string
 	}{
 		{[]string{"add", "alice", "--db", db}, 1, "already exists"},
-		{[]string{"add", "local", "--db", db}, 1, "reserved"},
-		{[]string{"add", "Bad/Name", "--db", db}, 1, "invalid user name"},
+		{[]string{"add", "local", "--db", db}, 2, "reserved"},
+		{[]string{"add", "Bad/Name", "--db", db}, 2, "invalid user name"},
 		{[]string{"add", "--db", db}, 2, "one user name"},
 		{[]string{"add", "a", "b", "--db", db}, 2, "one user name"},
 		{[]string{"list", "x", "--db", db}, 2, "no argument"},
 		{[]string{"add", "carol", "--yes", "--db", db}, 2, "not defined"},
 		{[]string{"rotate", "nobody", "--db", db}, 1, "no such user"},
-		{[]string{"rotate", "local", "--db", db}, 1, "reserved"},
+		{[]string{"rotate", "local", "--db", db}, 2, "reserved"},
 		{[]string{"remove", "nobody", "--yes", "--db", db}, 1, "no such user"},
-		{[]string{"remove", "local", "--yes", "--db", db}, 1, "reserved"},
-		{[]string{"frobnicate"}, 2, "unknown user command"},
+		{[]string{"remove", "local", "--yes", "--db", db}, 2, "reserved"},
+		{[]string{"frobnicate"}, 2, "unknown command"},
 		{nil, 2, "usage"},
 	} {
 		code, stdout, stderr := user(tc.args...)
@@ -184,7 +184,7 @@ func TestUserAdministration(t *testing.T) {
 		over = append(over, fmt.Sprintf("10.8.%d.%d", i/250, i%250))
 	}
 	code, stdout, stderr = user(over...)
-	if code != 1 || stdout != "" || !strings.Contains(stderr, "at most 64") || strings.Contains(stderr, "usage:") {
+	if code != 2 || stdout != "" || !strings.Contains(stderr, "at most 64") || !strings.Contains(stderr, "usage:") {
 		t.Fatalf("too many: %d %q %q", code, stdout, stderr)
 	}
 	if cols := listLine(t, db, "erin"); cols[6] != "10.1.0.1/32" {
@@ -192,13 +192,13 @@ func TestUserAdministration(t *testing.T) {
 	}
 
 	missing := filepath.Join(t.TempDir(), "none.db")
-	// More than 64 entries is exit 1, and it is decided before the database is opened.
+	// More than 64 entries is wrong usage, and it is decided before the database is opened.
 	overMissing := []string{"allow-from", "erin", "--db", missing}
 	for i := range netsrc.MaxSources + 1 {
 		overMissing = append(overMissing, fmt.Sprintf("10.7.%d.%d", i/250, i%250))
 	}
 	code, stdout, stderr = user(overMissing...)
-	if code != 1 || stdout != "" || !strings.Contains(stderr, "at most 64") || strings.Contains(stderr, "does not exist") || strings.Contains(stderr, "usage:") {
+	if code != 2 || stdout != "" || !strings.Contains(stderr, "at most 64") || strings.Contains(stderr, "does not exist") {
 		t.Fatalf("too many before open: %d %q %q", code, stdout, stderr)
 	}
 	for _, tc := range []struct {
@@ -206,17 +206,17 @@ func TestUserAdministration(t *testing.T) {
 		code int
 		want string
 	}{
-		{[]string{"role", "local", "admin", "--db", db}, 1, "reserved"},
-		{[]string{"role", "LOCAL", "member", "--db", db}, 1, "reserved"},
-		{[]string{"role", "local", "owner", "--db", db}, 1, "reserved"},
-		{[]string{"allow-from", "local", "10.0.0.1", "--db", db}, 1, "reserved"},
-		{[]string{"allow-from", "local", "nope", "--db", db}, 1, "reserved"},
-		{[]string{"allow-from", "LOCAL", "--any", "--db", db}, 1, "reserved"},
+		{[]string{"role", "local", "admin", "--db", db}, 2, "reserved"},
+		{[]string{"role", "LOCAL", "member", "--db", db}, 2, "reserved"},
+		{[]string{"role", "local", "owner", "--db", db}, 2, "reserved"},
+		{[]string{"allow-from", "local", "10.0.0.1", "--db", db}, 2, "reserved"},
+		{[]string{"allow-from", "local", "nope", "--db", db}, 2, "reserved"},
+		{[]string{"allow-from", "LOCAL", "--any", "--db", db}, 2, "reserved"},
 		{[]string{"allow-from", "erin", "nope", "--db", missing}, 2, "invalid address"},
 		{[]string{"allow-from", "erin", "10.0.0.1/33", "--db", missing}, 2, "invalid address"},
 		{[]string{"role", "nobody", "admin", "--db", db}, 1, "no such user"},
 		{[]string{"allow-from", "nobody", "--any", "--db", db}, 1, "no such user"},
-		{[]string{"role", "ada", "owner", "--db", db}, 2, "admin or member"},
+		{[]string{"role", "ada", "owner", "--db", db}, 2, "the role is admin or member"},
 		{[]string{"role", "ada", "--db", db}, 2, "a user name and a role"},
 		{[]string{"role", "ada", "admin", "extra", "--db", db}, 2, "a user name and a role"},
 		{[]string{"allow-from", "--db", db}, 2, "takes a user name"},
@@ -245,8 +245,8 @@ func TestUserAdministration(t *testing.T) {
 		t.Errorf("usage: %q", stdout)
 	}
 	var top bytes.Buffer
-	usage(&top)
-	if !strings.Contains(top.String(), "user add|list|role|allow-from|rotate|remove") {
+	rootGroup(context.Background(), nil).PrintHelp(&top)
+	if !strings.Contains(top.String(), "user add|list|role|allow-from|rotate|expiry|remove") {
 		t.Errorf("top-level usage:\n%s", top.String())
 	}
 }

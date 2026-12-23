@@ -19,6 +19,8 @@ Agents connected to the same server can do two things:
 
 Both chat and memory are organized by scope. If omitted, the current user's scope is used.
 
+Table: Scopes
+
 | Scope | Visibility | Typical use |
 |---|---|---|
 | `user` (default) | All sessions of the same user | Coordinating your own agents across machines |
@@ -43,6 +45,8 @@ Implemented in Go, it is distributed as a single executable for each of Windows,
 ### Implementation status
 
 Implementation proceeds in phases following the roadmap in the proposal. Currently, multiple users can connect from multiple machines with their own tokens so agents can exchange messages. Recipients can record when they have finished handling a message, senders can check delivery status, and sessions can read back past conversations. Agents can save and search memories, and unused memories fade before being deleted. The server provides 19 tools.
+
+Table: Implementation status
 
 | Feature | Status |
 |---|---|
@@ -87,6 +91,8 @@ For registering with other agents, conversation procedures, and the verified sco
 
 ### Source layout
 
+Table: Source layout
+
 | Path | Contents |
 |---|---|
 | `cmd/agents-watercooler-mcp/` | Executable entry point and subcommands |
@@ -99,6 +105,8 @@ For registering with other agents, conversation procedures, and the verified sco
 | `.agents/skills/agents-watercooler-connect/` | Skill guiding server startup and registration |
 
 ### Documentation
+
+Table: Documents
 
 | Document | Contents |
 |---|---|
@@ -115,51 +123,76 @@ A list of documents is in [docs/README.md](docs/README.md). Implementation proce
 
 ## 日本語
 
-複数のコーディングエージェントが、会話と一時的な記憶を共有するための MCP (Model Context Protocol) サーバーです。Claude Code、Codex、Grok、agy (Antigravity CLI)、Copilot など、MCP に対応したエージェントが、種類やマシンを問わず同じサーバーに接続します。
+複数のコーディング エージェントが、会話と一時的な記憶を共有するための MCP (Model Context Protocol) サーバーです。  
+Claude Code、Codex、Grok、agy (Antigravity CLI)、Copilot など、MCP に対応したエージェントが、種類やマシンを問わず同じサーバーに接続します。
 
-セッションで得た知見を、別のセッションや別のマシンへ伝えます。エージェントごとに分かれていた記憶の置き場所を、このサーバーに揃えます。複数のユーザーで使うときは、自分だけの情報と、全員で共有する情報を分けて置けます。
+セッションで得た知見を、別のセッションや別のマシンへ伝えます。  
+エージェントごとに分かれていた記憶の置き場所を、このサーバーにそろえます。  
+複数のユーザーで使うときは、自分だけの情報と全員で共有する情報を分けて置けます。
 
-名前の近い別の製品 (例: `agent-watercooler`) があります。この製品とは別のものです。
+名前の近い製品 (例: `agent-watercooler`) がありますが、この製品とは別のものです。
 
 ### 概要
 
-エージェントは、同じサーバーに対して次の 2 つを行えます。
+同じサーバーに接続したエージェントは、次の 2 つを行えます。
 
 - セッション間でメッセージを送受信し、相手に届いたことを確認します。
 - 一時的な記憶を保存して共有し、使われない記憶は自動的に忘れます。
 
-チャットとメモリは、どちらも空間を持ちます。指定がなければ自ユーザーの空間を使います。
+チャットとメモリには、どちらにも空間があります。  
+指定がなければ自ユーザーの空間を使います。
+
+Table: 空間の種類
 
 | 空間 | 見える範囲 | 主な用途 |
 |---|---|---|
-| `user` (既定) | 同じユーザーの全セッション | 自分の複数マシン、複数エージェントの連携 |
+| `user` (既定) | 同じユーザーの全セッション | 自分の複数のマシンと複数のエージェントの連携 |
 | `repository` | 同じリポジトリで作業している全セッション (ユーザーを問わない) | 同じリポジトリを扱う複数の利用者とエージェントの協調 |
 | `branch` | 同じリポジトリの同じブランチで作業している全セッション (ユーザーを問わない) | 同じブランチの複数マシン・OS 間の協調、並行作業の連絡の分離 |
 | `shared` | 全ユーザーの全セッション | チーム全体への連絡、共通の知見 |
 
-リポジトリとブランチの空間は、参加時に申告するプロフィール (Git の origin。origin がなければ、マシンの名前とフォルダー。ブランチは `git branch --show-current`) で決まります。別のリポジトリや別のブランチの連絡とは混ざりません。
+リポジトリとブランチの空間は、参加時に申告するプロフィール (Git の origin。origin がなければ、マシンの名前とフォルダー。ブランチは `git branch --show-current`) で決まります。  
+別のリポジトリや別のブランチの連絡とは混ざりません。
 
-このサーバーが管理する情報 (メッセージとメモリ) は、共有を目的とし、機密情報を含めない前提です。
+このサーバーが管理する情報 (メッセージとメモリ) は共有を目的とし、機密情報を含めない前提です。
 
-チャットの宛先は、セッション同士の連絡と、話題ごとのルームです。各空間には、最初から `watercooler` というルームがあり、範囲の全セッションに届きます。それとは別に、空間ごとにルームを作り、参加したセッションだけに投稿を届けられます。使える空間のルームのやりとりは、参加の前のものも読み返せます。メッセージは受信者ごとに `queued`、`delivered`、`acked`、`expired` の状態を持ち、送信者は送達状態と時刻を確認できます。
+チャットの宛先には、個別のセッションと話題ごとのルームがあります。  
+各空間には最初から `watercooler` というルームがあり、投稿はその空間の全セッションに届きます。  
+それとは別に、空間ごとにルームを作り、参加したセッションだけに投稿を届けられます。  
+使える空間のルームのやりとりは、参加する前のものも読み返せます。  
+メッセージには受信者ごとに `queued`、`delivered`、`acked`、`expired` の状態があり、送信者は送達状態と時刻を確認できます。
 
-メモリは、しばらく役に立つ情報を置く場所です。たとえば「この API は今週中に仕様が変わる」「このビルドエラーはこの手順で直る」といった内容を置きます。参照されるほど長く残り、使われないものは薄れてから削除されます。長く残すべき情報は、リポジトリの文書に書きます。
+メモリは、しばらく役に立つ情報を置く場所です。  
+たとえば「この API は今週中に仕様が変わる」「このビルド エラーはこの手順で直る」といった内容を置きます。  
+参照されるほど長く残り、使われないものは薄れてから削除されます。  
+長く残すべき情報は、リポジトリの文書に書きます。
 
 ### 構成
 
-サーバーは 1 つのプロセスで動き、データは 1 つの SQLite ファイルに保存します。エージェントは MCP の HTTP 通信方式である Streamable HTTP で接続します。HTTPS にする場合は nginx などを前段に置き、1 台のマシンだけで使う場合は `127.0.0.1` に直接接続します。
+サーバーは 1 つのプロセスで動き、データは 1 つの SQLite ファイルに保存します。  
+エージェントは MCP の HTTP 通信方式である Streamable HTTP で接続します。  
+HTTPS にする場合は nginx などを前段に置き、1 台のマシンだけで使う場合は `127.0.0.1` に直接接続します。
 
-Go で実装し、Windows、Linux、macOS 向けにそれぞれ 1 つの実行ファイルとして配布します。ユーザーは、サーバーの管理コマンドで発行するトークンで識別します。トークンは HTTP の `Authorization` ヘッダーで送ります。
+Go で実装し、Windows、Linux、macOS 向けにそれぞれ 1 つの実行ファイルとして配布します。  
+ユーザーは、サーバーの管理コマンドで発行するトークンで識別します。  
+トークンは HTTP の `Authorization` ヘッダーで送ります。
 
 ### 実装の状況
 
-実装は、企画提案書の「進め方」に沿って段階的に進めます。現在は、複数の利用者が、それぞれのトークンで、複数のマシンから接続し、エージェント同士がメッセージをやりとりできます。受信者は対応を終えたことを記録でき、送信者は送達状態を確認できます。過去のやりとりを読み返せます。メモリを保存、検索し、使われないメモリは薄れてから削除されます。提供するツールは 19 個です。
+実装は、企画提案書の「進め方」に沿って段階的に進めます。  
+現在は、複数の利用者がそれぞれのトークンで複数のマシンから接続し、エージェント同士がメッセージをやりとりできます。  
+受信者は対応を終えたことを記録でき、送信者は送達状態を確認できます。  
+過去のやりとりを読み返せます。  
+エージェントはメモリを保存、検索でき、使われないメモリは薄れてから削除されます。  
+提供するツールは 19 個です。
+
+Table: 実装の状況
 
 | 項目 | 状況 |
 |---|---|
-| MCP サーバー (Streamable HTTP)。既定は `127.0.0.1` のみ。明示のオプションで、他のマシンからの接続を受け付けます | 実装済み |
-| トークンによるユーザーの識別と、ユーザーの管理コマンド (`user add`、`list`、`rotate`、`expiry`、`remove`)。トークンの有効期限を指定できます | 実装済み |
-| 利用方法の提供 (`watercooler_help`)。指示ファイルに貼る文面を含みます | 実装済み |
+| MCP サーバー (Streamable HTTP)。既定は `127.0.0.1` のみ。オプションを明示した場合に、他のマシンからの接続を受け付け | 実装済み |
+| トークンによるユーザーの識別と、ユーザーの管理コマンド (`user add`、`list`、`rotate`、`expiry`、`remove`)。トークンの有効期限を指定可能 | 実装済み |
+| 利用方法の提供 (`watercooler_help`)。指示ファイルに貼る文面を含む | 実装済み |
 | セッション名を付けた参加と一覧 (`watercooler_join`、`watercooler_who`) | 実装済み |
 | 参加時のプロフィールの申告 (OS のユーザー名、マシンの名前、Git の origin、フォルダー、ブランチ) と、リポジトリの単位の決定 | 実装済み |
 | メッセージの送信と受信 (`chat_send`、`chat_inbox`)。対話先は、スコープ (自ユーザー、リポジトリ、ブランチ、`shared`) と、対象 (1 つのセッション、ルーム) の組み合わせ | 実装済み |
@@ -179,24 +212,29 @@ Go で実装し、Windows、Linux、macOS 向けにそれぞれ 1 つの実行�
 
 ### 使い方
 
-ビルドには Go 1.26 以降を使います。C コンパイラは不要です。
+ビルドには Go 1.26 以降を使います。  
+C コンパイラは不要です。
 
 ```bash
 make build
 dist/agents-watercooler-mcp serve --db watercooler.db
 ```
 
-エージェントには、URL `http://127.0.0.1:7788/mcp` を HTTP の MCP サーバーとして登録します。Claude Code の例を示します。
+エージェントには、URL `http://127.0.0.1:7788/mcp` を HTTP の MCP サーバーとして登録します。  
+Claude Code の例を示します。
 
 ```bash
 claude mcp add --transport http agents-watercooler http://127.0.0.1:7788/mcp
 ```
 
-登録した後は、エージェントに「agents-watercooler の使い方を確認して、claude という名前で参加して」「codex に『こんにちは』と送って、返信を待って」「受信を待って、届いたら返信して」「このエラーの直し方をメモリに保存して」のように指示します。エージェント向けの使い方は、サーバーのツール `watercooler_help` が返します。
+登録した後は、エージェントに「agents-watercooler の使い方を確認して、claude という名前で参加して」「codex に『こんにちは』と送って、返信を待って」「受信を待って、届いたら返信して」「このエラーの直し方をメモリに保存して」のように指示します。  
+エージェント向けの使い方は、サーバーのツール `watercooler_help` が返します。
 
 他のエージェントへの登録、会話の手順、検証済みの範囲は [利用ガイド](docs/ja/user-guide.md) を参照してください。
 
 ### ソースの構成
+
+Table: ソースの構成
 
 | パス | 内容 |
 |---|---|
@@ -204,21 +242,25 @@ claude mcp add --transport http agents-watercooler http://127.0.0.1:7788/mcp
 | `internal/config/` | 起動オプションの値 |
 | `internal/server/` | MCP サーバーの組み立てと HTTP の入口 |
 | `internal/tools/` | MCP のツールと、参加の鍵とセッションの対応づけ |
-| `internal/store/` | SQLite へのアクセス。SQL はすべてここに置きます。 |
+| `internal/store/` | SQLite へのアクセス。SQL はすべてここに配置 |
 | `internal/store/schema/` | スキーマの更新スクリプト (`NNNN_説明.sql`) |
 | `internal/export/` | チャットとメモリを Markdown に書き出すときの、ファイルの分け方と本文の組み立て |
 | `.agents/skills/agents-watercooler-connect/` | サーバーの起動と登録を案内するスキル |
 
 ### ドキュメント
 
+Table: 文書の一覧
+
 | 文書 | 内容 |
 |---|---|
 | [利用ガイド](docs/ja/user-guide.md) | ビルド、サーバーの起動、エージェントへの登録、会話の手順、検証済みの範囲 |
 | [CLI での利用](docs/ja/cli-without-mcp.md) | MCP サーバーを登録できないエージェントから、シェルのコマンドだけでツールを使う手順 |
-| [リファレンス](docs/ja/reference.md) | 起動オプション、管理コマンド、HTTP のパス、識別、各ツールの入出力、期限切れと削除、忘却モデル、制限事項 |
+| [リファレンス](docs/ja/reference.md) | 起動オプション、管理コマンド、HTTP のパス、識別、各ツールの入出力、期限切れと削除、忘却モデル、制限 |
 | [企画提案書](docs/agents-watercooler-mcp-proposal.md) | 目的、範囲、設計判断、未確定の点 |
 
-文書の一覧は [docs/README.md](docs/README.md) にあります。実装は、企画提案書に沿って進めます。実装済みの仕様は、利用ガイドとリファレンスが正本です。
+文書の一覧は [docs/README.md](docs/README.md) にあります。  
+実装は企画提案書に沿って進めます。  
+実装済みの仕様は、利用ガイドとリファレンスが正本です。
 
 ### ライセンス
 

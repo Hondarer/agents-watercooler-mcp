@@ -2,13 +2,16 @@
 
 Use this setup for agents on Windows and WSL on the same PC. Windows owns the database and WSL connects over HTTP. Keep WSL 2 in NAT mode. To run a development build alongside it, see [Multi-instance development](multi-instance-development.md).
 
-```text
-Windows CLI ── 127.0.0.1:18780/mcp ──────┐
-                                         ├─ Windows server ── production.db
-WSL CLI ────── <NAT gateway>:18780/mcp ──┘
+```mermaid
+flowchart LR
+    win["Windows CLI"] -->|"127.0.0.1:18780/mcp"| server["Windows server"]
+    wsl["WSL CLI"] -->|"#lt;NAT gateway#gt;:18780/mcp"| server
+    server --> db[("production.db")]
 ```
 
-## 1. Find the endpoint
+Figure: Connections from Windows and WSL
+
+## Find the endpoint
 
 Follow the [user guide](user-guide.md) to put the same version of `agents-watercooler-mcp` on each OS's PATH. On Windows use a stable path outside the build directory. These examples use PowerShell 7, the default WSL distribution and a free TCP port, 18780. Replace the port consistently if needed.
 
@@ -48,7 +51,7 @@ if ($LASTEXITCODE) { throw 'Check users' }
 
 Check both `ALLOW_FROM` entries. Store both tokens in a secret manager for re-registration. If lost, capture the output of [user rotate](reference.md) in the same way. Rotation invalidates the previous token.
 
-## 2. Restrict access and start manually
+## Restrict access and start manually
 
 > `0.0.0.0` listens on all IPv4 interfaces including the LAN. HTTP carries tokens and messages unencrypted. Use a trusted PC only. Check that inbound traffic is blocked by default and no broader allow rule applies. Decline blanket application access. Stop here if you cannot restrict access.
 
@@ -75,11 +78,11 @@ Invoke-RestMethod http://127.0.0.1:18780/healthz
 wsl.exe --exec curl -fsS "http://${gateway}:18780/healthz"
 ```
 
-## 3. Register and exchange messages
+## Register and exchange messages
 
 For an MCP agent, register the respective `/mcp` URL and bearer token as described in the [user guide](user-guide.md). The following alternative checks the setup using only the [companion CLI](cli-without-mcp.md). Registrations store plaintext tokens readable by processes of the same OS user.
 
-Use the administration terminal. If the WSL PATH differs, use the absolute executable path from step 1 after `--exec`. Check both registration results.
+Use the administration terminal. If the WSL PATH differs, use the absolute executable path from [Find the endpoint](#find-the-endpoint) after `--exec`. Check both registration results.
 
 ```powershell
 $winToken | & $exe connection add --name production --url http://127.0.0.1:18780/mcp --token-stdin
@@ -109,10 +112,10 @@ Read `pong` in WSL to confirm delivery in both directions. `connected=true` mean
 agents-watercooler-mcp call --connection production --as shell chat_inbox
 ```
 
-## 4. Routine use and recovery
+## Routine use and recovery
 
-- Stop the manual server with Ctrl+C. In Task Scheduler create a task at logon for the current user at normal privileges. Use the actual value of `$exe` for the program and the arguments starting at `serve` in step 2. Substitute the quoted absolute value of `$db` for the database path. Select “Do not start a new instance” and disable the execution time limit. Run the task. Repeat the health and message checks now and after the next logon.
-- If only Windows responds, repeat step 1. After an address change run `Remove-NetFirewallRule -Name WatercoolerProductionWSL` in elevated PowerShell and recreate the rule in step 2. Repeat `user allow-from linux` with the new source at normal privileges. If the URL changed or a temporary WSL registration disappeared, register only the affected side again. Remove an existing registration with `connection remove --name production`. Removal does not revoke a token.
+- Stop the manual server with Ctrl+C. In Task Scheduler create a task at logon for the current user at normal privileges. Use the actual value of `$exe` for the program and the arguments starting at `serve` in [Restrict access and start manually](#restrict-access-and-start-manually). Substitute the quoted absolute value of `$db` for the database path. Select “Do not start a new instance” and disable the execution time limit. Run the task. Repeat the health and message checks now and after the next logon.
+- If only Windows responds, repeat [Find the endpoint](#find-the-endpoint). After an address change run `Remove-NetFirewallRule -Name WatercoolerProductionWSL` in elevated PowerShell and recreate the rule in [Restrict access and start manually](#restrict-access-and-start-manually). Repeat `user allow-from linux` with the new source at normal privileges. If the URL changed or a temporary WSL registration disappeared, register only the affected side again. Remove an existing registration with `connection remove --name production`. Removal does not revoke a token.
 - For `401` check the token. For a rejected source check `user list`. Rejoin with the same name after a restart. To retire the setup, disable and stop the task, remove the rule above and remove both registrations.
 
 Back up the running server from the administration terminal. Restrict the destination to the owner and keep a copy on separate protected storage after the read check below. Use a further copy for recovery tests.
@@ -130,8 +133,20 @@ Check the copy for both users. For daily retention, upgrades and credential chec
 
 The example permits one WSL address. If that address changes frequently, a measured WSL subnet is an option only when all its sources are trusted. Confirm the route, prefix and virtual interface agree, then use the same CIDR in the inbound rule and `user allow-from`. A subnet does not identify a person. A change within it requires only reconnection if the gateway is unchanged. After a gateway or subnet change check for obsolete rules, update the WSL endpoint and allowed sources, and repeat the checks until no differences remain. Keep the Windows loopback URL unchanged. Elevate only for firewall changes. If the route is ambiguous or a change fails, keep access restricted.
 
-## Verification scope
+## Verified scope
 
-- Verified on Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) with server `rc-b8f65cf2b8ae`. Real-machine checks covered authenticated two-way messaging across the two systems, task startup on Windows, live backup and reading a copy.
-- Verified by an automated check on Windows 11 x64 with a temporary database. The check built b8f65cf with Go 1.27.4 and debugging flags, registered the CLI over loopback, exchanged messages, backed up the running server and listed users from the copy.
-- Unverified. The full example as written, actual logon, backup the next day or after resume, and recovery after a NAT change. macOS (–) is outside this Windows and WSL procedure.
+Table: Verified scope
+
+| Item | Status | Method and environment |
+|---|---|---|
+| Authenticated two-way messaging across the two systems, task startup on Windows, live backup and reading a copy | Verified | Real machine. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2). Server `rc-b8f65cf2b8ae` |
+| Debug build, CLI registration and messaging over loopback, backup of a running server, and listing users from the copy | Verified | Automated check. Temporary database on Windows 11 x64. Go 1.27.4, source b8f65cf |
+| The full example as written, and actual logon | Unverified | |
+| Backup the next day or after resume, and recovery after a NAT change | Unverified | |
+| macOS | - | The procedure is specific to Windows and WSL |
+
+## Limitations
+
+- The procedure is specific to Windows and WSL.
+- HTTP encrypts neither the token nor the message body. Use it only on a trusted PC.
+- When a subnet is allowed, the source address does not identify a person.

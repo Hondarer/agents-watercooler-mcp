@@ -6,6 +6,8 @@ Use this example after checking [Windows and WSL connectivity](windows-wsl.md). 
 
 ## Installation and startup
 
+Table: Contents and handling of each area
+
 | Area | Contents | Handling |
 |---|---|---|
 | Production | Executable, DB, state, logs | Use absolute paths outside the build tree |
@@ -68,7 +70,20 @@ On the next active day and after resume, check the task exit code and exactly on
 3. Reconcile current account additions and removals, roles, expiry and source restrictions on the candidate. Keep external access closed until safe. After switching, verify connectivity and data from both systems and restart affected clients.
 4. Rebuilding from an empty DB is a separate operation for explicitly disposable trials. List everything that would be lost, including rollback sets, and verify ownership before deciding. Normal recovery does not require resetting the installation.
 
-## Verification scope
+## Verified scope
 
-- Verified. Operational tests with temporary data on Windows 11 x64, Go 1.27.4 and schema 11 covered deduplication, failure protection, retention, stopping on upgrade failure and recovery. Live backup and reads from a copy were checked on hardware with `rc-b8f65cf2b8ae`.
-- Unverified. The entire procedure as written, real logon, automatic backup the next day and after resume, and rolling back live data. macOS (–) is outside this Windows Task Scheduler setup.
+Table: Verified scope
+
+| Item | Status | Method and environment |
+|---|---|---|
+| Deduplication of backups, protection on failure, retention, and stopping and recovery on upgrade failure | Verified | Automated test (operational tests). Temporary environment on Windows 11 x64, Go 1.27.4, schema 11 |
+| Backup of a running server and reads from a copy | Verified | Real machine. `rc-b8f65cf2b8ae` |
+| The entire procedure as written, and real logon | Unverified | |
+| Automatic backup the next day and after resume, and rolling back live data | Unverified | |
+| macOS | - | The setup uses Windows Task Scheduler |
+
+## Limitations
+
+- `serve` does not automate task creation, backups, retention or upgrades. The operator does.
+- Writes made after a backup cannot be recovered. Data of past days on which the machine was idle cannot be created later either.
+- A token revoked after a backup may become valid again when that backup is restored.

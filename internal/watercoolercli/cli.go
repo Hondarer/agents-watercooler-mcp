@@ -21,7 +21,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"maps"
@@ -32,6 +31,7 @@ import (
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/hondarer/agents-watercooler-mcp/internal/cmdline"
 	"github.com/hondarer/agents-watercooler-mcp/internal/connection"
 	"github.com/hondarer/agents-watercooler-mcp/internal/names"
 	"github.com/hondarer/agents-watercooler-mcp/internal/tools"
@@ -40,12 +40,45 @@ import (
 	"golang.org/x/term"
 )
 
-const Usage = `       agents-watercooler-mcp connection add [--name NAME] --url URL [--token-prompt | --token-stdin]
-       agents-watercooler-mcp connection remove|status [--name NAME]
-       agents-watercooler-mcp connection list
-       agents-watercooler-mcp tools [--connection NAME] [--schema TOOL]
-       agents-watercooler-mcp call [--connection NAME] [--as PARTICIPANT] [--json FILE] [--quiet] [--no-profile] TOOL [KEY=VALUE ...]
-`
+// Commands returns the commands of the CLI mode for the command line of the executable.
+func Commands(ctx context.Context, stdin io.Reader) []cmdline.Command {
+	run := func(do func(c *cli, args []string) int) func(*cmdline.Flags, []string, io.Writer, io.Writer) int {
+		return func(flags *cmdline.Flags, args []string, stdout, stderr io.Writer) int {
+			return do(&cli{Flags: flags, in: stdin, out: stdout, err: stderr}, args)
+		}
+	}
+	registration := func(command string) func(*cmdline.Flags, []string, io.Writer, io.Writer) int {
+		return run(func(c *cli, args []string) int { return c.registration(command, args) })
+	}
+	// A command that was removed tells how to do without it.
+	removed := func(hint string) func(*cmdline.Flags, []string, io.Writer, io.Writer) int {
+		return func(flags *cmdline.Flags, _ []string, _, stderr io.Writer) int {
+			return flags.Fail(stderr, "was removed: no background process is needed. %s", hint)
+		}
+	}
+	connections := &cmdline.Group{
+		Prog: "agents-watercooler-mcp connection",
+		Commands: []cmdline.Command{
+			{Name: "add", Args: "[--name NAME] --url URL [--token-prompt | --token-stdin]", Summary: "register a server after checking that it answers",
+				Run: run(func(c *cli, args []string) int { return c.add(ctx, args) })},
+			{Name: "remove", Args: "[--name NAME]", Summary: "delete a registration with its token and session keys", Run: registration("remove")},
+			{Name: "status", Args: "[--name NAME]", Summary: "show a registration without its token", Run: registration("status")},
+			{Name: "list", Summary: "show every registration without its token", Run: registration("list")},
+			{Name: "start", Hidden: true, Run: removed("Register the server once with agents-watercooler-mcp connection add [--name NAME] --url URL [--token-prompt | --token-stdin]")},
+			{Name: "stop", Hidden: true, Run: removed("To stop using a server, run agents-watercooler-mcp connection remove [--name NAME]")},
+		},
+	}
+	return []cmdline.Command{
+		{Name: "connection", Args: "add|remove|status|list ...", Summary: "register servers for tools and call", Group: connections},
+		{Name: "tools", Args: "[--connection NAME] [--schema TOOL]", Summary: "print how to use call and list the tools, or show one tool",
+			Details: exitCodes, Run: run(func(c *cli, args []string) int { return c.toolsOrCall(ctx, "tools", args) })},
+		{Name: "call", Args: "[--connection NAME] [--as PARTICIPANT] [--json FILE] [--quiet] [--no-profile] TOOL [KEY=VALUE ...]", Summary: "call a tool of the server",
+			Details: exitCodes, Run: run(func(c *cli, args []string) int { return c.toolsOrCall(ctx, "call", args) })},
+	}
+}
+
+const exitCodes = "Exit codes: 0 success, 1 the tool returned an error, 2 wrong usage, 3 no registration, server unreachable,\n" +
+	"token refused or outcome unknown, 130 interrupted."
 
 // guide is what `tools` prints before the list of tools. An agent that has no MCP connection
 // learns how to use the watercooler from this text alone, so it states the command forms and the
@@ -114,6 +147,7 @@ var errKeyArg = errors.New("do not pass session_key: agents-watercooler-mcp keep
 // the session keys it handled: they must never reach the output, even inside a message of the
 // server.
 type cli struct {
+	*cmdline.Flags
 	in       io.Reader
 	out, err io.Writer
 	secrets  []string
@@ -146,28 +180,20 @@ func (c *cli) json(value any) int {
 	return 0
 }
 
-func (c *cli) flags(command string) *flag.FlagSet {
-	fs := flag.NewFlagSet("agents-watercooler-mcp "+command, flag.ContinueOnError)
-	fs.SetOutput(c.err)
-	return fs
+// redactor is a writer that keeps the secrets out of what is written to w.
+type redactor struct {
+	c *cli
+	w io.Writer
 }
 
-func parseCode(err error) int {
-	if errors.Is(err, flag.ErrHelp) {
-		return 0
-	}
-	return 2
+func (r redactor) Write(b []byte) (int, error) {
+	r.c.write(r.w, string(b))
+	return len(b), nil
 }
 
-// Run implements the CLI commands and returns the shell exit code: 0 success, 1 failure of the
-// command or error of the tool, 2 wrong usage, 3 no registration, server unreachable, token
-// refused or outcome unknown, 130 interrupted.
-func Run(ctx context.Context, command string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	c := &cli{in: stdin, out: stdout, err: stderr}
-	if command == "connection" {
-		return c.connection(ctx, args)
-	}
-	return c.toolsOrCall(ctx, command, args)
+// usage reports wrong usage of the command and returns the exit code 2.
+func (c *cli) usage(err error) int {
+	return c.Fail(redactor{c, c.err}, "%v", err)
 }
 
 // registrationView is a registration as status and list print it: without the token and the
@@ -195,74 +221,55 @@ func view(r *connection.Registration) (registrationView, error) {
 	return v, err
 }
 
-func (c *cli) connection(ctx context.Context, args []string) int {
-	if len(args) == 0 {
-		fmt.Fprint(c.err, Usage)
-		return 2
+// registration runs connection remove, status and list.
+func (c *cli) registration(command string, args []string) int {
+	name := connection.Name()
+	if command != "list" {
+		c.StringVar(&name, "name", name, "registration name")
 	}
-	switch args[0] {
-	case "help", "--help", "-h":
-		fmt.Fprint(c.out, Usage)
-		return 0
-	case "add":
-		return c.add(ctx, args[1:])
-	case "start":
-		return c.fail(2, errors.New("connection start was removed: no background process is needed. "+
-			"Register the server once with agents-watercooler-mcp connection add [--name NAME] --url URL [--token-prompt | --token-stdin]"))
-	case "stop":
-		return c.fail(2, errors.New("connection stop was removed: no background process is needed. "+
-			"To stop using a server, run agents-watercooler-mcp connection remove [--name NAME]"))
-	case "remove", "status", "list":
-		fs := c.flags("connection " + args[0])
-		name := connection.Name()
-		if args[0] != "list" {
-			fs.StringVar(&name, "name", name, "registration name")
+	pos, code, ok := c.Parse(args, c.out, c.err)
+	switch {
+	case !ok:
+		return code
+	case len(pos) != 0:
+		return c.usage(fmt.Errorf("takes no argument (got %q)", pos[0]))
+	}
+	if command == "list" {
+		regs, err := connection.List()
+		if err != nil {
+			return c.fail(1, err)
 		}
-		if err := fs.Parse(args[1:]); err != nil {
-			return parseCode(err)
-		}
-		if fs.NArg() != 0 {
-			return c.fail(2, errors.New("unexpected connection arguments"))
-		}
-		if args[0] == "list" {
-			regs, err := connection.List()
+		for _, r := range regs {
+			c.hide(r.Token)
+			v, err := view(r)
 			if err != nil {
 				return c.fail(1, err)
 			}
-			for _, r := range regs {
-				c.hide(r.Token)
-				v, err := view(r)
-				if err != nil {
-					return c.fail(1, err)
-				}
-				if code := c.json(v); code != 0 {
-					return code
-				}
+			if code := c.json(v); code != 0 {
+				return code
 			}
-			return 0
 		}
-		if err := connection.CheckName(name); err != nil {
-			return c.fail(2, err)
-		}
-		if args[0] == "remove" {
-			if err := connection.Remove(name); err != nil {
-				return c.fail(1, err)
-			}
-			return 0
-		}
-		r, err := connection.Load(name)
-		if err != nil {
-			return c.fail(1, err)
-		}
-		c.hide(r.Token)
-		v, err := view(r)
-		if err != nil {
-			return c.fail(1, err)
-		}
-		return c.json(v)
-	default:
-		return c.fail(2, errors.New("use connection add, remove, status or list"))
+		return 0
 	}
+	if err := connection.CheckName(name); err != nil {
+		return c.usage(err)
+	}
+	if command == "remove" {
+		if err := connection.Remove(name); err != nil {
+			return c.fail(1, err)
+		}
+		return 0
+	}
+	r, err := connection.Load(name)
+	if err != nil {
+		return c.fail(1, err)
+	}
+	c.hide(r.Token)
+	v, err := view(r)
+	if err != nil {
+		return c.fail(1, err)
+	}
+	return c.json(v)
 }
 
 func readToken(in io.Reader) (string, error) {
@@ -276,23 +283,25 @@ func readToken(in io.Reader) (string, error) {
 // add registers a server after one probe: it must answer the initialization with the token and
 // list the tools of agents-watercooler. Nothing is saved when the probe fails.
 func (c *cli) add(ctx context.Context, args []string) int {
-	fs := c.flags("connection add")
-	name := fs.String("name", connection.Name(), "registration name")
-	endpoint := fs.String("url", "", "Streamable HTTP MCP endpoint")
-	prompt := fs.Bool("token-prompt", false, "read the token from a terminal without echo")
-	stdin := fs.Bool("token-stdin", false, "read the token from the first line of stdin")
-	if err := fs.Parse(args); err != nil {
-		return parseCode(err)
-	}
-	if fs.NArg() != 0 || (*prompt && *stdin) {
-		return c.fail(2, errors.New("invalid connection add arguments"))
+	name := c.String("name", connection.Name(), "registration name")
+	endpoint := c.String("url", "", "Streamable HTTP MCP endpoint")
+	prompt := c.Bool("token-prompt", false, "read the token from a terminal without echo")
+	stdin := c.Bool("token-stdin", false, "read the token from the first line of stdin")
+	pos, code, ok := c.Parse(args, c.out, c.err)
+	switch {
+	case !ok:
+		return code
+	case len(pos) != 0:
+		return c.usage(fmt.Errorf("takes no argument (got %q)", pos[0]))
+	case *prompt && *stdin:
+		return c.usage(errors.New("takes one of --token-prompt and --token-stdin"))
 	}
 	if err := connection.CheckName(*name); err != nil {
-		return c.fail(2, err)
+		return c.usage(err)
 	}
 	u, err := url.Parse(*endpoint)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
-		return c.fail(2, errors.New("--url must be an HTTP or HTTPS MCP endpoint without user credentials"))
+		return c.usage(errors.New("--url must be an HTTP or HTTPS MCP endpoint without user credentials"))
 	}
 	exists, err := connection.Exists(*name)
 	if err != nil {
@@ -347,39 +356,38 @@ func (c *cli) add(ctx context.Context, args []string) int {
 }
 
 func (c *cli) toolsOrCall(ctx context.Context, command string, args []string) int {
-	fs := c.flags(command)
-	name := fs.String("connection", connection.Name(), "registration name")
+	name := c.String("connection", connection.Name(), "registration name")
 	var tool, as, file string
 	var noProfile bool
 	if command == "tools" {
-		fs.StringVar(&tool, "schema", "", "show a tool's description and input schema")
+		c.StringVar(&tool, "schema", "", "show a tool's description and input schema")
 	} else {
-		fs.StringVar(&as, "as", os.Getenv("AGENTS_WATERCOOLER_AS"), "participant name")
-		fs.StringVar(&file, "json", "", "read arguments from a JSON file, or - for stdin")
+		c.StringVar(&as, "as", os.Getenv("AGENTS_WATERCOOLER_AS"), "participant name")
+		c.StringVar(&file, "json", "", "read arguments from a JSON file, or - for stdin")
 		// The watercooler server sends neither progress nor log notifications.
-		fs.Bool("quiet", false, "suppress progress messages")
-		fs.BoolVar(&noProfile, "no-profile", false, "skip collecting the join profile")
+		c.Bool("quiet", false, "suppress progress messages")
+		c.BoolVar(&noProfile, "no-profile", false, "skip collecting the join profile")
 	}
-	// Agents write the options before or after the tool name: accept both.
-	if err := fs.Parse(optionsFirst(fs, args)); err != nil {
-		return parseCode(err)
+	// Agents write the options before or after the tool name: Parse accepts both.
+	pairs, code, ok := c.Parse(args, c.out, c.err)
+	if !ok {
+		return code
 	}
 	if err := connection.CheckName(*name); err != nil {
-		return c.fail(2, err)
+		return c.usage(err)
 	}
-	pairs := fs.Args()
 	if command == "tools" && len(pairs) != 0 {
-		return c.fail(2, errors.New("unexpected tools arguments"))
+		return c.usage(fmt.Errorf("takes no argument (got %q)", pairs[0]))
 	}
 	keyless := false
 	if command == "call" {
 		if len(pairs) == 0 {
-			return c.fail(2, errors.New("call requires a tool name"))
+			return c.usage(errors.New("requires a tool name"))
 		}
 		tool, pairs = pairs[0], pairs[1:]
 		for _, pair := range pairs {
 			if key, _, _ := strings.Cut(pair, "="); key == keyArg {
-				return c.fail(2, errKeyArg)
+				return c.usage(errKeyArg)
 			}
 		}
 		// watercooler_help, watercooler_info and the administration tools act as no session, so
@@ -387,12 +395,12 @@ func (c *cli) toolsOrCall(ctx context.Context, command string, args []string) in
 		keyless = tool == "watercooler_help" || tool == "watercooler_info" || adminTool(tool)
 		if !keyless {
 			if as == "" {
-				return c.fail(2, errors.New("specify a participant with --as NAME or set AGENTS_WATERCOOLER_AS"))
+				return c.usage(errors.New("specify a participant with --as NAME or set AGENTS_WATERCOOLER_AS"))
 			}
 			var err error
 			as, err = names.Session(as)
 			if err != nil {
-				return c.fail(2, err)
+				return c.usage(err)
 			}
 		}
 	}
@@ -430,7 +438,7 @@ func (c *cli) toolsOrCall(ctx context.Context, command string, args []string) in
 		}
 	}
 	if definition == nil {
-		return c.fail(2, fmt.Errorf("unknown tool %q; run agents-watercooler-mcp tools", tool))
+		return c.usage(fmt.Errorf("unknown tool %q; run agents-watercooler-mcp tools", tool))
 	}
 	inputSchema, err := withoutKey(definition.InputSchema)
 	if err != nil {
@@ -444,7 +452,7 @@ func (c *cli) toolsOrCall(ctx context.Context, command string, args []string) in
 		return 130
 	}
 	if err != nil {
-		return c.fail(2, err)
+		return c.usage(err)
 	}
 	switch {
 	case keyless:
@@ -710,39 +718,6 @@ func withoutKey(inputSchema any) (map[string]any, error) {
 		s["required"] = slices.DeleteFunc(required, func(v any) bool { return v == keyArg })
 	}
 	return s, nil
-}
-
-// optionsFirst moves the options of fs, with their values, in front of the other arguments,
-// so that the flag package also parses the ones written after the tool name. The other
-// arguments are a tool name and KEY=VALUE pairs, which never start with a hyphen. Everything
-// after -- is left as it is.
-func optionsFirst(fs *flag.FlagSet, args []string) []string {
-	var options, rest []string
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" {
-			rest = append(rest, args[i+1:]...)
-			break
-		}
-		if len(arg) < 2 || arg[0] != '-' {
-			rest = append(rest, arg)
-			continue
-		}
-		options = append(options, arg)
-		name, _, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		f := fs.Lookup(name)
-		if f == nil || hasValue {
-			continue // an unknown option is reported by the flag package
-		}
-		if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
-			continue
-		}
-		if i+1 < len(args) {
-			i++
-			options = append(options, args[i])
-		}
-	}
-	return append(append(options, "--"), rest...)
 }
 
 // arguments builds the arguments of a call from --json and KEY=VALUE, checked against the

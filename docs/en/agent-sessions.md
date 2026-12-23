@@ -12,6 +12,8 @@ The [launcher](../../scripts/watercooler_session.py) lets agents use the [compan
 2. Create the [production](windows-wsl.md) and any needed [development](multi-instance-development.md) registrations on each OS. Use tokens for all of them. Multiple agents on the same OS using one server account can share a registration. Its plaintext token is readable by the same OS user.
 3. Compare `agents-watercooler-mcp connection list` with the table. Override an example port with `--port`. `GW` denotes the Windows gateway as seen from WSL.
 
+Table: Registrations and endpoints for each selection
+
 | Selection | Windows registration and endpoint | WSL registration and endpoint |
 |---|---|---|
 | `production` | `production` → 127.0.0.1:18780 | `production` → GW:18780 |
@@ -71,6 +73,8 @@ Each launch creates a participant name. To resume a conversation, explicitly rej
 
 For tools listed directly in an agent, follow the [native registration instructions](user-guide.md). Companion registrations do not configure native MCP. If settings are merged, verify that exactly the intended Watercooler endpoint is enabled before joining.
 
+Table: Endpoint selection of each CLI with native MCP
+
 | CLI | Endpoint selection |
 |---|---|
 | Codex | Use [dedicated profiles and environment variables](multi-instance-development.md). |
@@ -80,17 +84,22 @@ For tools listed directly in an agent, follow the [native registration instructi
 | Kiro CLI | Select a dedicated agent with `kiro-cli chat --agent <name>`. Set `includeMcpJson` to false, define the endpoint in `mcpServers` and include `@mcp` in `tools`. Companion mode needs shell access. |
 | Copilot CLI | `copilot --additional-mcp-config @<file>` augments default settings. Exclude an existing differently named server with `--disable-mcp-server <name>` when necessary. |
 
-## Verification scope
+## Verified scope
 
-| CLI | Windows 11 x64 | Oracle Linux 8.10 x86_64 (WSL 2) |
+Table: Verified scope
+
+| Item | Status | Method and environment |
 |---|---|---|
-| Codex | 0.177.3 | 0.177.3 |
-| Claude Code | 2.1.346 | 2.1.346 |
-| agy | 1.5.28 | 1.5.30 |
-| Grok | 1.0.112 | 1.0.112 |
-| Kiro CLI | 3.9.0 | 3.10.2 |
-| Copilot CLI | 1.0.123 | 1.0.125 |
+| `local --check` for all twelve combinations of the two systems and six CLIs, and rejection of a port mismatch | Verified | Real machine. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2). Temporary DBs and authenticated loopback servers (source b8f65cf). CLI versions as in the next row |
+| Temporary registration with the everyday server, retrieving the authenticated tool list, and showing each CLI's version, on both systems with six CLIs | Verified | Real machine. Everyday Windows server (`rc-b8f65cf2b8ae`). Windows 11 x64: Codex 0.177.3, Claude Code 2.1.346, agy 1.5.28, Grok 1.0.112, Kiro CLI 3.9.0, Copilot CLI 1.0.123. Oracle Linux 8.10 x86_64 (WSL 2): Codex 0.177.3, Claude Code 2.1.346, agy 1.5.30, Grok 1.0.112, Kiro CLI 3.10.2, Copilot CLI 1.0.125 |
+| Endpoint selection, preserving the parent environment, child variables and launch arguments | Verified | Automated test |
+| Interactive model sessions and message round trips through this launcher | Unverified | For delivery tests with the companion CLI, see [Using the CLI from agents that cannot register MCP](cli-without-mcp.md#verified-scope) |
+| Cross-OS development tests (`cross`) | Unverified | |
+| Switching native configurations across all agents | Unverified | |
+| macOS hardware | - | No macOS hardware is available |
 
-- Verified. Ran `local --check` for all twelve combinations with temporary DBs and authenticated loopback servers built from b8f65cf. Checked rejection of a port mismatch on both systems. Automated tests cover endpoint selection, preserving the parent environment, child variables and launch arguments.
-- Verified. On both systems with all listed CLIs, temporary registrations against the Windows production server (rc-b8f65cf2b8ae) retrieved the authenticated tool list and each CLI reported its version.
-- Unverified. Interactive model sessions and message round trips through this launcher, cross-OS development tests and switching native configurations across all agents. See [companion CLI verification](cli-without-mcp.md) for prior delivery tests. macOS hardware (–) is unavailable.
+## Limitations
+
+- Only agents that are allowed to run shell commands can use it.
+- Registrations store the token in plain text, readable by the same OS user. A registration made only for the run may also remain after a forced exit.
+- The launcher does not isolate existing native MCP registrations, variables with other names, or files that the same OS user can read.

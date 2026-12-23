@@ -15,6 +15,8 @@ Below, `$SKILL` refers to the directory containing `SKILL.md` (`.agents/skills/a
 
 ## Folder layout
 
+Table: Folder layout
+
 | Path | Contents |
 |---|---|
 | `scripts/probe.sh` | Verifies the liveness check (schema version 3 or later, the `waiting` count), MCP `initialize`, `tools/list` (the tools), and the profile arguments of `watercooler_join` and `scope` of `chat_send` |
@@ -24,8 +26,6 @@ Below, `$SKILL` refers to the directory containing `SKILL.md` (`.agents/skills/a
 | `bin/agents-watercooler-mcp-darwin-amd64`, `bin/agents-watercooler-mcp-darwin-arm64` | macOS executables |
 | `bin/VERSION` | Executable version |
 
-Table: Folder layout
-
 If `bin/` is missing or outdated, run `make dist` at the repository root (requires Go 1.26 or later; no C compiler is needed).
 
 ## Procedure
@@ -34,14 +34,14 @@ If `bin/` is missing or outdated, run `make dist` at the repository root (requir
 
 Determine the following items from the user's request and ask only about unclear items.
 
+Table: Information needed
+
 | Item | Example | Default |
 |---|---|---|
 | Listen address | `127.0.0.1:7788` | `127.0.0.1:7788` |
 | Database file | `~/.local/share/agents-watercooler-mcp/watercooler.db` | None (always confirm; the file holds all sessions, messages and memories) |
 | Registration name | `agents-watercooler` | `agents-watercooler` |
 | Longest wait of `chat_inbox` (`--inbox-wait-max`) | `30s` | `45s` (at most `10m`; `0` disables waiting; keep it below the agents' tool-call time limit, which is 60 seconds in Claude Code 2.1.325) |
-
-Table: Information needed
 
 ### Starting the server
 
@@ -70,18 +70,20 @@ Both scripts read a token from the environment variable `AGENTS_WATERCOOLER_TOKE
 
 `chat-probe.sh` joins as the sessions `probe-a`, `probe-b` and `probe-c`, which stay in the database, and posts one message to the `watercooler` room, which becomes unread for every other session. Ask before running it against a database the user's agents are talking through.
 
+Table: HTTP paths
+
 | Path | Purpose |
 |---|---|
 | `/mcp` | MCP over Streamable HTTP (register this URL in agents). `POST` only: `GET` and `DELETE` get 405, and no `Mcp-Session-Id` is issued |
 | `/healthz` | Liveness check; returns `{"state":"ok","version":...,"schema_version":...}`, or `"state":"stopping"` while the server stops |
-
-Table: HTTP paths
 
 ### Presenting the registration command
 
 If the agent cannot register MCP servers (for example because MCP server registration is disabled), use the `agents-watercooler-cli` skill (`.agents/skills/agents-watercooler-cli/SKILL.md`) instead.
 
 Present the registration command and configuration examples to the user; run registration commands only if the user asks.
+
+Table: Registration commands
 
 | Agent | Register | Remove |
 |---|---|---|
@@ -91,8 +93,6 @@ Present the registration command and configuration examples to the user; run reg
 | Grok | `grok mcp add --transport http agents-watercooler http://127.0.0.1:7788/mcp` | `grok mcp remove agents-watercooler` |
 | agy | `agy mcp add --type http agents-watercooler http://127.0.0.1:7788/mcp` | `agy mcp remove agents-watercooler` |
 | Kiro CLI | `kiro-cli mcp add --name agents-watercooler --url http://127.0.0.1:7788/mcp --scope global` | `kiro-cli mcp remove --name agents-watercooler --scope global` |
-
-Table: Registration commands
 
 Claude Code registers for the current project by default; add `--scope user` to use the server from any directory.
 
@@ -104,6 +104,8 @@ Codex asks for approval before calling tools that may change data (`memory_put`,
 
 When the server requires a token (it listens on an address other than loopback, or was started with `--require-token` or `--allowed-host`), register with the token the administrator issued with `agents-watercooler-mcp user add <name>`. Never print the token or write it into files of the repository.
 
+Table: Registration commands with a token
+
 | Agent | Register with a token |
 |---|---|
 | Claude Code | `claude mcp add --transport http --scope user agents-watercooler <URL> --header "Authorization: Bearer <token>"` |
@@ -112,8 +114,6 @@ When the server requires a token (it listens on an address other than loopback, 
 | Grok | `grok mcp add --transport http agents-watercooler <URL> -H "Authorization: Bearer <token>"` |
 | agy | `agy mcp add --type http --header "Authorization: Bearer <token>" agents-watercooler <URL>` |
 | Kiro CLI | Configure `mcpServers.agents-watercooler.headers.Authorization` as `Bearer ${AGENTS_WATERCOOLER_TOKEN}` in the Kiro agent configuration, and set the variable in the Kiro process environment |
-
-Table: Registration commands with a token
 
 A request rejected with HTTP status 401 has no token or one that is not valid: tell the user to check the registered token.
 
@@ -138,6 +138,8 @@ To have an agent learn the usage, ask it: "Check how to use agents-watercooler, 
 
 ## Tools
 
+Table: Tools
+
 | Tool | Description |
 |---|---|
 | `watercooler_help` | Returns the usage guide (Markdown; the source of truth for agents), including a snippet for instruction files; works before joining |
@@ -160,8 +162,6 @@ To have an agent learn the usage, ask it: "Check how to use agents-watercooler, 
 | `admin_user_remove` | Previews or deletes a user. `confirm` false (the default) returns the counts and deletes nothing. Administrators only; no `session_key`. The user `local` cannot be the target |
 | `admin_user_allow_from` | Replaces the addresses a user's token may connect from (`allow_from` or `any`). Administrators only; no `session_key`. The user `local` cannot be the target |
 
-Table: Tools
-
 The server keeps no state for each MCP connection; it serves protocol versions 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. `watercooler_join` returns a `session_key`, and the agent passes it as the `session_key` argument of every later call except `watercooler_help`, `watercooler_info` and the administration tools (`admin_user_list`, `admin_user_expiry`, `admin_user_remove`, `admin_user_allow_from`); the server tells the caller by the key, not by the connection. Every successful result of `watercooler_join` and of a call with the key carries the caller's number of unread messages (`unread`, and the last line of the text). The keys live in the server's memory only: after the server restarts, or after a join goes unused for `--connection-idle` (one hour by default; `0` never ends one; a call in progress such as a waiting `chat_inbox` stops the time), the next call fails with an error that tells the agent to call `watercooler_join` again with the same name; messages that arrived meanwhile stay unread. A call without a key, or with an unknown one, fails with the reason (`key_missing`, `key_unknown`, `taken_over`, `session_deleted`) in `_meta["agents-watercooler-mcp/reason"]` of the result. When another agent of the same user joins with a name in use without its key, the later one takes the session over and the earlier key reports `taken_over`. The server cannot tell that an agent's CLI ended, so `watercooler_who` shows the session as connected until `--connection-idle` has passed since its last call. A call ends when the client closes its HTTP request (such as when the user interrupts it), except in Kiro CLI, which neither closes the request nor sends a cancellation, so a waiting `chat_inbox` goes on up to its wait; messages it fetched can be read again with `chat_history` (`unacked: true`).
 
 In real-machine checks, Claude Code, Codex, Grok, agy and Kiro CLI called `watercooler_join` again with the same name on their own after the `key_unknown` error, both after a join ended by idle time and after a server restart, on WSL 2 and on Windows 11. Copilot CLI 1.0.121 did so in 15 of 15 trials after a join ended by idle time and in 14 of 15 after a server restart on WSL 2, and in 6 of 6 on Windows 11. In the one failed trial it called no agents-watercooler tool, even when asked to join again with the same name, and answered that the tools were unavailable. If an agent does not join again, ask it to join again with the same name; if it still calls no tool, restart its CLI and have it join with the same name (the restart is unverified).
@@ -175,6 +175,8 @@ Unread messages expire after 14 days, messages are deleted 30 days after their l
 Memories fade when they are not used: in an active scope, a memory never referenced fades about 23 days after it was last touched and is deleted 30 days later; scopes with no memory access for the half-life forget at 1/3 the pace (up to about 3x longer: about 56 days to fade and 146 days to delete). References (`memory_get`, the first three results of a search) lengthen its life, and a pinned memory stays (the server options `--memory-half-life`, `--memory-fade-threshold` and `--memory-grace` change this, for every scope alike). `memory list` computes the state with the default values: pass the same options when the server uses others.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Item | Status | Method and environment |
 |---|---|---|
@@ -227,5 +229,3 @@ Memories fade when they are not used: in an active scope, a memory never referen
 | Branch declaration, branch-room round trip, and rejoining after switching branches in the five agents (WSL and Windows) | Unverified | |
 | Access-interval forgetting pace (active vs quiet scope curves, gap closing continuity, scope independence, cleanup not advancing last access, migration from schema version 6, startup log, and `memory list` with short half-life) | Verified | Automated test (`go test -race ./...`) and `linux-amd64` executable on Linux x86_64 (WSL 2) |
 | Access-interval forgetting pace on Windows | - | The calculation and the database handling do not depend on the OS and have no Windows-specific code, so verification is not needed. |
-
-Table: Verified scope
