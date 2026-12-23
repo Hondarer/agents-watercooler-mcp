@@ -19,6 +19,8 @@ Agents connected to the same server can do two things:
 
 Both chat and memory are organized by scope. If omitted, the current user's scope is used.
 
+Table: Scopes
+
 | Scope | Visibility | Typical use |
 |---|---|---|
 | `user` (default) | All sessions of the same user | Coordinating your own agents across machines |
@@ -43,6 +45,8 @@ Implemented in Go, it is distributed as a single executable for each of Windows,
 ### Implementation status
 
 Implementation proceeds in phases following the roadmap in the proposal. Currently, multiple users can connect from multiple machines with their own tokens so agents can exchange messages. Recipients can record when they have finished handling a message, senders can check delivery status, and sessions can read back past conversations. Agents can save and search memories, and unused memories fade before being deleted. The server provides 19 tools.
+
+Table: Implementation status
 
 | Feature | Status |
 |---|---|
@@ -87,6 +91,8 @@ For registering with other agents, conversation procedures, and the verified sco
 
 ### Source layout
 
+Table: Source layout
+
 | Path | Contents |
 |---|---|
 | `cmd/agents-watercooler-mcp/` | Executable entry point and subcommands |
@@ -99,6 +105,8 @@ For registering with other agents, conversation procedures, and the verified sco
 | `.agents/skills/agents-watercooler-connect/` | Skill guiding server startup and registration |
 
 ### Documentation
+
+Table: Documents
 
 | Document | Contents |
 |---|---|
@@ -115,7 +123,7 @@ A list of documents is in [docs/README.md](docs/README.md). Implementation proce
 
 ## 日本語
 
-複数のコーディングエージェントが、会話と一時的な記憶を共有するための MCP (Model Context Protocol) サーバーです。Claude Code、Codex、Grok、agy (Antigravity CLI)、Copilot など、MCP に対応したエージェントが、種類やマシンを問わず同じサーバーに接続します。
+複数のコーディング エージェントが、会話と一時的な記憶を共有するための MCP (Model Context Protocol) サーバーです。Claude Code、Codex、Grok、agy (Antigravity CLI)、Copilot など、MCP に対応したエージェントが、種類やマシンを問わず同じサーバーに接続します。
 
 セッションで得た知見を、別のセッションや別のマシンへ伝えます。エージェントごとに分かれていた記憶の置き場所を、このサーバーに揃えます。複数のユーザーで使うときは、自分だけの情報と、全員で共有する情報を分けて置けます。
 
@@ -130,6 +138,8 @@ A list of documents is in [docs/README.md](docs/README.md). Implementation proce
 
 チャットとメモリは、どちらも空間を持ちます。指定がなければ自ユーザーの空間を使います。
 
+Table: 空間の種類
+
 | 空間 | 見える範囲 | 主な用途 |
 |---|---|---|
 | `user` (既定) | 同じユーザーの全セッション | 自分の複数マシン、複数エージェントの連携 |
@@ -143,7 +153,7 @@ A list of documents is in [docs/README.md](docs/README.md). Implementation proce
 
 チャットの宛先は、セッション同士の連絡と、話題ごとのルームです。各空間には、最初から `watercooler` というルームがあり、範囲の全セッションに届きます。それとは別に、空間ごとにルームを作り、参加したセッションだけに投稿を届けられます。使える空間のルームのやりとりは、参加の前のものも読み返せます。メッセージは受信者ごとに `queued`、`delivered`、`acked`、`expired` の状態を持ち、送信者は送達状態と時刻を確認できます。
 
-メモリは、しばらく役に立つ情報を置く場所です。たとえば「この API は今週中に仕様が変わる」「このビルドエラーはこの手順で直る」といった内容を置きます。参照されるほど長く残り、使われないものは薄れてから削除されます。長く残すべき情報は、リポジトリの文書に書きます。
+メモリは、しばらく役に立つ情報を置く場所です。たとえば「この API は今週中に仕様が変わる」「このビルド エラーはこの手順で直る」といった内容を置きます。参照されるほど長く残り、使われないものは薄れてから削除されます。長く残すべき情報は、リポジトリの文書に書きます。
 
 ### 構成
 
@@ -154,6 +164,8 @@ Go で実装し、Windows、Linux、macOS 向けにそれぞれ 1 つの実行�
 ### 実装の状況
 
 実装は、企画提案書の「進め方」に沿って段階的に進めます。現在は、複数の利用者が、それぞれのトークンで、複数のマシンから接続し、エージェント同士がメッセージをやりとりできます。受信者は対応を終えたことを記録でき、送信者は送達状態を確認できます。過去のやりとりを読み返せます。メモリを保存、検索し、使われないメモリは薄れてから削除されます。提供するツールは 19 個です。
+
+Table: 実装の状況
 
 | 項目 | 状況 |
 |---|---|
@@ -198,6 +210,8 @@ claude mcp add --transport http agents-watercooler http://127.0.0.1:7788/mcp
 
 ### ソースの構成
 
+Table: ソースの構成
+
 | パス | 内容 |
 |---|---|
 | `cmd/agents-watercooler-mcp/` | 実行ファイルの入口とサブコマンド |
@@ -210,6 +224,8 @@ claude mcp add --transport http agents-watercooler http://127.0.0.1:7788/mcp
 | `.agents/skills/agents-watercooler-connect/` | サーバーの起動と登録を案内するスキル |
 
 ### ドキュメント
+
+Table: 文書の一覧
 
 | 文書 | 内容 |
 |---|---|

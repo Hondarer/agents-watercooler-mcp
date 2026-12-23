@@ -2,6 +2,8 @@
 
 `production` と `develop` は運用上の呼び名です。サーバーを分けるにはプロセスごとに別の DB と待受先を指定します。登録名だけを変えてもデータは分離されません。常用の起動手順は [Windows と WSL](windows-wsl.md) を参照してください。
 
+Table: 用途ごとの構成
+
 | 用途 | 実行ファイルと DB | 接続先の例 | ユーザー / CLI 登録 |
 |---|---|---|---|
 | Windows production | PATH / production.db | 127.0.0.1:18780 | desktop / production |
@@ -10,7 +12,7 @@
 
 [6 種類の CLI で常用と開発を切り替える](agent-sessions.md) では、Codex、Claude Code、agy、Grok、Kiro CLI、Copilot CLI の起動方法を説明します。
 
-## 1. OS ごとに作業領域を作る
+## OS ごとに作業領域を作る
 
 Go 1.26 以上を使い、それぞれのリポジトリのルートで実行します。常用の実行ファイルや認証情報はコピーしません。例では毎回新しい領域を作ります。登録名が使用中なら全手順で別名に替えます。`connection list` と各ポートを確認し、使用中のプロセスは停止せず空きポートを選びます。
 
@@ -44,7 +46,7 @@ key=$("$dev" user add tester --db "$db_dev") || exit 1
 printf '%s\n' "$dev" "$db_dev"
 ```
 
-## 2. デバッガーから起動する
+## デバッガーから起動する
 
 各端末を残し、同じ OS の Go デバッガーで既存バイナリの実行を選びます。プログラムは出力された 1 番目のパス、作業ディレクトリはリポジトリのルートです。引数は次のとおりです。`<DB>` は 2 番目の絶対パスを 1 引数で渡します。
 
@@ -55,7 +57,7 @@ WSL      serve --db <DB> --listen 127.0.0.1:18782 --require-token
 
 例えば別端末で `dlv exec "<PROGRAM>" -- serve --db "<DB>" --listen 127.0.0.1:18781 --require-token` を実行し、`continue` で進めます。WSL では 18782 を使います。通常起動でも同じ引数を使用できます。最適化を無効にしたビルドは配布用に使いません。
 
-## 3. 接続と分離を確かめる
+## 接続と分離を確かめる
 
 元の端末で `state` が `ok` であることを確認してから登録します。[付属 CLI](cli-without-mcp.md) はトークンを本人用ファイルに平文保存します。同じ OS ユーザーのプロセスは読み取れます。MCP クライアントの場合も専用設定に同じ URL と開発用トークンを登録し、その設定だけを読み込んで起動します。
 
@@ -87,9 +89,9 @@ unset key
 
 開発プロセスをブレークポイントで一時停止し、Windows から `Invoke-RestMethod http://127.0.0.1:18780/healthz` が `ok` を返すことを確認します。常用ポートが異なる場合は読み替えます。常用の参加者から `watercooler_who` を呼び、上の開発用参加者が増えていないことも確認します。
 
-## 4. 必要な場合だけ WSL から Windows の開発版に接続する
+## 必要な場合だけ WSL から Windows の開発版に接続する
 
-1. Windows develop だけを停止します。[Windows と WSL](windows-wsl.md) の手順 1 で両アドレスを取得し、開発用 PowerShell で `$guest` と `$gateway` に設定します。常用の初期化は行いません。下のコマンドで開発 DB に専用ユーザーを追加します。
+1. Windows develop だけを停止します。Windows と WSL の [接続先を決める](windows-wsl.md#接続先を決める) 手順で両アドレスを取得し、開発用 PowerShell で `$guest` と `$gateway` に設定します。常用の初期化は行いません。下のコマンドで開発 DB に専用ユーザーを追加します。
 
 ```powershell
 $cross = & $dev user add guest --db $dbDev
@@ -97,7 +99,7 @@ $cross = & $dev user add guest --db $dbDev
 & $dev user allow-from guest "$guest" --db $dbDev
 ```
 
-2. 既に guest がある場合、上の `user add` の行は `$cross = & $dev user rotate guest --db $dbDev` に置き換えます。発行と許可元の設定を確認してから、[Windows と WSL](windows-wsl.md) の手順 2 と同じ受信制限を確認します。管理者 PowerShell の規則作成例で名前と表示名の両方を `WatercoolerDevWSL`、ポートを 18781 に替え、一時規則を作ります。通常権限のデバッガーで Windows develop の引数だけを `serve --db "<DB>" --listen 0.0.0.0:18781 --allow-remote` に替えます。全 IPv4 で暗号化なしの HTTP を使用するため、範囲を限定できなければ中止します。
+2. すでに guest がある場合、上の `user add` の行は `$cross = & $dev user rotate guest --db $dbDev` に置き換えます。発行と許可元の設定を確認してから、Windows と WSL の [通信範囲を制限して手動起動する](windows-wsl.md#通信範囲を制限して手動起動する) 手順と同じ受信制限を確認します。管理者 PowerShell の規則作成例で名前と表示名の両方を `WatercoolerDevWSL`、ポートを 18781 に替え、一時規則を作ります。通常権限のデバッガーで Windows develop の引数だけを `serve --db "<DB>" --listen 0.0.0.0:18781 --allow-remote` に替えます。全 IPv4 で暗号化なしの HTTP を使用するため、範囲を限定できなければ中止します。
 3. 開発用 PowerShell で実行します。`wsl.exe` の既定のディストリビューションで、PATH 上の CLI を使います。
 
 ```powershell
@@ -113,15 +115,15 @@ wsl.exe --exec agents-watercooler-mcp call --connection dev-cross --as peer chat
 
 4. Windows で `cross-check`、WSL で `received` を確認します。途中で失敗しても Windows develop を止め、管理者 PowerShell で `Remove-NetFirewallRule -Name WatercoolerDevWSL` を実行します。WSL で `agents-watercooler-mcp connection remove --name dev-cross` を実行します。再開時はループバックの引数に戻します。
 
-## 5. 作業を終える
+## 作業を終える
 
-両デバッガーで開発プロセスを終了します。Windows の `& $dev connection remove --name dev-win` と WSL の `"$dev" connection remove --name dev-linux` で開発登録だけを削除します。登録削除後も DB 内のトークンは有効です。再利用する場合は [user rotate](reference.md) で再発行します。手順 1 のポート確認と手順 3 の常用確認を繰り返し、開発の待受がなく、常用に接続できる状態に戻ったことを確認します。
+両デバッガーで開発プロセスを終了します。Windows の `& $dev connection remove --name dev-win` と WSL の `"$dev" connection remove --name dev-linux` で開発登録だけを削除します。登録削除後も DB 内のトークンは有効です。再利用する場合は [user rotate](reference.md) で再発行します。[OS ごとに作業領域を作る](#os-ごとに作業領域を作る) 手順のポート確認と、[接続と分離を確かめる](#接続と分離を確かめる) 手順の常用確認を繰り返し、開発の待受がなく、常用に接続できる状態に戻ったことを確認します。
 
 ## Codex の親と検証用の子を分ける
 
 常用の親は production で調整を続け、検証用の子だけを develop に接続します。親自身が試験相手になる場合も別セッションを使います。付属 CLI の `--connection` と Codex の `--profile` は別の設定です。
 
-Codex CLI 0.177.3 の例です。各 OS の Codex 設定ディレクトリ（`CODEX_HOME`、既定はホーム直下の `.codex`）に `wc-production.config.toml`、`wc-local.config.toml`、必要な場合だけ `wc-cross.config.toml` を作ります。既存設定は上書きせず、共通設定に対象の MCP が重複登録されていないことを確認します。
+Codex CLI 0.177.3 の例です。各 OS の Codex 設定ディレクトリ (`CODEX_HOME`、既定はホーム直下の `.codex`) に `wc-production.config.toml`、`wc-local.config.toml`、必要な場合だけ `wc-cross.config.toml` を作ります。既存設定は上書きせず、共通設定に対象の MCP が重複登録されていないことを確認します。
 
 ```toml
 [mcp_servers.agents-watercooler]
@@ -131,6 +133,8 @@ bearer_token_env_var = "WC_PRODUCTION_TOKEN"
 ```
 
 各ファイルには上の登録を一つだけ置き、次の表に合わせて URL と変数名を替えます。`GW` は [NAT で調べた Windows のアドレス](windows-wsl.md) に置換します。
+
+Table: 接続先の指定ごとのアドレスと変数
 
 | 指定 | Windows | WSL | 変数 |
 |---|---|---|---|
@@ -191,13 +195,13 @@ WSL から Windows に接続する場合は `--gateway "$gateway"` を追加し�
 ## DB の対応範囲を変えるとき
 
 - [移行処理](../../internal/store/migrate.go) は対応下限の完全な初期スキーマと、それより新しい移行を読み込みます。現行の下限は 11 です。通常の変更は `internal/store/schema/` に新しい SQL を追加します。公開済み SQL は変更しません。下限を上げる場合は利用中の DB への影響を先に判断し、対応する `schema/baseline/` と下限定数、日英の対応表をそろえます。
-- [基準版のテスト](../../internal/store/baseline_test.go)で旧経路と直接構築のテーブル、制約、索引、トリガー、全文検索、初期データを比較します。追加移行の一度だけの適用、失敗時のロールバック、既存データ保持も確認します。履歴のテスト範囲がそのまま製品の対応範囲になるわけではありません。
+- [基準版のテスト](../../internal/store/baseline_test.go) で旧経路と直接構築のテーブル、制約、索引、トリガー、全文検索、初期データを比較します。追加移行の一度だけの適用、失敗時のロールバック、既存データ保持も確認します。履歴のテスト範囲がそのまま製品の対応範囲になるわけではありません。
 - 起動、管理コマンド、保存で下限未満・未知の新版を変更せず拒否することを検査します。保存では WAL の確定済み変更を含み未確定分を除くこと、書き込み継続、単体での復旧、競合・破損・外部キー違反時の既存出力保護を確認します。`go test -count=1 ./internal/store ./cmd/agents-watercooler-mcp` で検査します。
 
 ## 検証範囲
 
 - 検証済。Windows 11 x64 と WSL 2 Oracle Linux 8.10 x86_64 の一時設定で Codex CLI 0.177.3 の 3 プロファイルを掲載例の `--check` で確認しました。この Python 例による対話起動は未検証です。
 
-- 検証済。Windows 11 x64 と Oracle Linux 8.10 x86_64（WSL 2）の実機で `rc-b8f65cf2b8ae` の常用と両 OS の開発用サーバーの分離、WSL と Windows 開発版の往復、常用を維持した開発版の停止を確認しました。
-- 検証済。Windows 11 x64 の一時 DB で、Go 1.27.4 による b8f65cf のデバッグビルド、ループバックでの CLI 登録と送受信、稼働中のバックアップと複製のユーザー一覧取得を自動で確認しました。
-- 未検証。掲載例全体の通し実行、Delve での停止中の確認。macOS は対象外（-）。この構成は Windows と WSL に限定しています。
+- 検証済。Windows 11 x64 と Oracle Linux 8.10 x86_64 (WSL 2) の実機で `rc-b8f65cf2b8ae` の常用と両 OS の開発用サーバーの分離、WSL と Windows 開発版の往復、常用を維持した開発版の停止を確認しました。
+- 検証済。Windows 11 x64 の一時 DB で、Go 1.27.4 による b8f65cf のデバッグ ビルド、ループバックでの CLI 登録と送受信、稼働中のバックアップと複製のユーザー一覧取得を自動で確認しました。
+- 未検証。掲載例全体の通し実行、Delve での停止中の確認。macOS は対象外 (-)。この構成は Windows と WSL に限定しています。

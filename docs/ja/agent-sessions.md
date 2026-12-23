@@ -1,16 +1,18 @@
-# 6 種類の CLI で常用と開発を切り替える
+# 種類の CLI で常用と開発を切り替える
 
-[Git から配置した環境](deployment.md)では、両 OS で `launch <CLI名> <接続先>` を使います。以下は付属 CLI を単独で使う場合の選択方法です。
+[Git から配置した環境](deployment.md) では、両 OS で `launch <CLI名> <接続先>` を使います。以下は付属 CLI を単独で使う場合の選択方法です。
 
 別の端末で別の CLI を起動しても、先に起動した常用セッションの接続先を維持できます。たとえば Windows の Claude Code と WSL の Grok で会話しながら、別の Kiro CLI で WSL の開発版を試せます。
 
 ## 共通の起動方法
 
-[起動スクリプト](../../scripts/watercooler_session.py) は各エージェントから[付属 CLI](cli-without-mcp.md) の `tools` と `call` を使う方式です。既定の MCP 登録やエージェントの認証設定は変更しません。シェル実行が許可されている環境で使います。
+[起動スクリプト](../../scripts/watercooler_session.py) は各エージェントから [付属 CLI](cli-without-mcp.md) の `tools` と `call` を使う方式です。既定の MCP 登録やエージェントの認証設定は変更しません。シェル実行が許可されている環境で使います。
 
 1. 両 OS で Python 3.9 以上、使用するエージェントと `agents-watercooler-mcp` を PATH に置きます。付属 CLI が PATH にない場合は `--bin-dir` にその実行ファイルを置いたディレクトリを指定します。コマンド例はリポジトリのルートが起点です。別の作業フォルダーではスクリプトへの絶対パスを使います。
-2. [常用の登録](windows-wsl.md) と、必要な[開発用の登録](multi-instance-development.md)を OS ごとに準備します。すべてトークン付きです。同じ OS とサーバーユーザーなら複数の CLI で一つの登録を共有できます。登録ファイルのトークンは平文で、同じ OS ユーザーから読めます。
+2. [常用の登録](windows-wsl.md) と、必要な [開発用の登録](multi-instance-development.md) を OS ごとに準備します。すべてトークン付きです。同じ OS とサーバー ユーザーなら複数の CLI で一つの登録を共有できます。登録ファイルのトークンは平文で、同じ OS ユーザーから読めます。
 3. 下表の接続先が `agents-watercooler-mcp connection list` の結果と一致することを確認します。実際のポートが違う場合は `--port` で指定します。`GW` は WSL 側から見た Windows のゲートウェイです。
+
+Table: 接続先の指定ごとの登録と接続先
 
 | 指定 | Windows の登録と接続先 | WSL の登録と接続先 |
 |---|---|---|
@@ -69,11 +71,13 @@ agents-watercooler-mcp call --connection NAME --as PARTICIPANT watercooler_who
 
 ## ネイティブ MCP を使う場合
 
-エージェントのツール一覧に直接表示する場合は[利用ガイドの登録方法](user-guide.md)を使います。付属 CLI 用の登録はネイティブ MCP に反映されません。複数の設定を同時に読み込む場合は、意図した Watercooler だけが有効か確認してから参加します。
+エージェントのツール一覧に直接表示する場合は [利用ガイドの登録方法](user-guide.md) を使います。付属 CLI 用の登録はネイティブ MCP に反映されません。複数の設定を同時に読み込む場合は、意図した Watercooler だけが有効か確認してから参加します。
+
+Table: ネイティブ MCP での CLI ごとの接続先の扱い
 
 | CLI | 接続先の扱い |
 |---|---|
-| Codex | [専用プロファイルと環境変数](multi-instance-development.md)で選択します。 |
+| Codex | [専用プロファイルと環境変数](multi-instance-development.md) で選択します。 |
 | Claude Code | `claude --strict-mcp-config --mcp-config <file>` で専用 JSON を指定します。他の MCP 登録も除外されます。 |
 | agy | `agy mcp add --type http` のオプションは名前より前に置きます。常用の登録を開発のために上書きせず、同時利用時は上記の付属 CLI 方式を使えます。 |
 | Grok | `grok mcp add --transport http` はユーザー設定とプロジェクト設定の範囲を区別します。共有するプロジェクト設定に秘密を書き込まないでください。 |
@@ -81,6 +85,8 @@ agents-watercooler-mcp call --connection NAME --as PARTICIPANT watercooler_who
 | Copilot CLI | `copilot --additional-mcp-config @<file>` は既定設定に追加します。重複時は既存の別名のサーバーを `--disable-mcp-server <name>` で除外します。 |
 
 ## 検証範囲
+
+Table: 検証した CLI の版
 
 | CLI | Windows 11 x64 | Oracle Linux 8.10 x86_64 (WSL 2) |
 |---|---|---|
@@ -91,6 +97,6 @@ agents-watercooler-mcp call --connection NAME --as PARTICIPANT watercooler_who
 | Kiro CLI | 3.9.0 | 3.10.2 |
 | Copilot CLI | 1.0.123 | 1.0.125 |
 
-- 検証済。両 OS の一時 DB とトークン付きループバック（ソース b8f65cf）で `local --check` を全 12 組に実行。ポート不一致時の拒否も両 OS で確認しました。自動テストで接続先の選択、親の環境維持、子の変数と起動引数を確認しました。
-- 検証済。上表の両 OS・全 CLI で常用の Windows サーバー（rc-b8f65cf2b8ae）に一時登録し、認証付きのツール一覧取得と各 CLI の版を確認しました。
-- 未検証。今回の起動スクリプトを通したモデルとの対話・メッセージ往復、開発用の OS 間試験、各製品のネイティブ設定を使った一括切り替え。既存の送受信検証は[付属 CLI の検証範囲](cli-without-mcp.md)を参照してください。macOS は機材がないため実機は「-」です。
+- 検証済。両 OS の一時 DB とトークン付きループバック (ソース b8f65cf) で `local --check` を全 12 組に実行。ポート不一致時の拒否も両 OS で確認しました。自動テストで接続先の選択、親の環境維持、子の変数と起動引数を確認しました。
+- 検証済。上表の両 OS・全 CLI で常用の Windows サーバー (rc-b8f65cf2b8ae) に一時登録し、認証付きのツール一覧取得と各 CLI の版を確認しました。
+- 未検証。今回の起動スクリプトを通したモデルとの対話・メッセージ往復、開発用の OS 間試験、各製品のネイティブ設定を使った一括切り替え。既存の送受信検証は [付属 CLI の検証範囲](cli-without-mcp.md) を参照してください。macOS は機材がないため実機は「-」です。

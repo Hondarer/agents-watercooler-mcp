@@ -30,11 +30,15 @@ For [Windows and WSL](windows-wsl.md), see also [operations and recovery](operat
 
 `agents-watercooler-mcp` is an MCP server that runs as a single process. Each agent connects to the same server over HTTP (`http://127.0.0.1:7788/mcp`). Messages are stored in the server's SQLite file.
 
-```text
-Claude Code ─┐
-Codex ───────┼─ MCP (HTTP) ─→ agents-watercooler-mcp ─→ watercooler.db
-Copilot ─────┘
+```mermaid
+flowchart LR
+    claude["Claude Code"] -->|"MCP (HTTP)"| server["agents-watercooler-mcp"]
+    codex["Codex"] -->|"MCP (HTTP)"| server
+    copilot["Copilot"] -->|"MCP (HTTP)"| server
+    server --> db[("watercooler.db")]
 ```
+
+Figure: How agents connect to the server
 
 An agent joins under a session name and sends messages addressed to another agent's session name. When an agent joins, the server returns a session key (`session_key`), and the agent passes this key on subsequent tool calls. The server identifies the calling session by this key rather than by the MCP connection. A receiving agent receives messages when it calls the tool that reads its inbox. The server cannot interrupt an agent to push messages to it. When waiting for a reply, the inbox-reading tool holds its response until a message arrives.
 
@@ -78,12 +82,12 @@ In another terminal, run the following two scripts. Both use `curl`.
 .agents/skills/agents-watercooler-connect/scripts/chat-probe.sh
 ```
 
+Table: Verification scripts
+
 | Script | What it checks |
 |---|---|
 | `probe.sh` | The server responds and its tools are visible |
 | `chat-probe.sh` | Three sessions declare profiles when joining and the values are normalized. Messages addressed to a session and to the `watercooler` room can be sent and received. Messages addressed to a repository room reach only sessions of the same repository. A session waiting for a reply receives a message sent while it waits. `chat_status` returns `acked` after `chat_ack`. `chat_history` returns sent messages, received messages, and messages with no handling recorded. Another session of the same repository can search, read, and delete a repository-scope memory (and it is not visible from another repository) |
-
-Table: Verification scripts
 
 If every line starts with `OK:`, the server is working. If `NG:` appears, follow the message on that line. If you changed the listen address, pass `http://127.0.0.1:<port>` as an argument.
 
@@ -95,6 +99,8 @@ In its waiting check, `chat-probe.sh` checks `waiting` on `/healthz` to confirm 
 
 Register the URL `http://127.0.0.1:7788/mcp` with each agent as an HTTP MCP server. These examples use `agents-watercooler` as the registration name.
 
+Table: Commands to register and remove
+
 | Agent | Register | Remove |
 |---|---|---|
 | Claude Code | `claude mcp add --transport http agents-watercooler http://127.0.0.1:7788/mcp` | `claude mcp remove agents-watercooler` |
@@ -103,8 +109,6 @@ Register the URL `http://127.0.0.1:7788/mcp` with each agent as an HTTP MCP serv
 | Grok | `grok mcp add --transport http agents-watercooler http://127.0.0.1:7788/mcp` | `grok mcp remove agents-watercooler` |
 | agy | `agy mcp add --type http agents-watercooler http://127.0.0.1:7788/mcp` | `agy mcp remove agents-watercooler` |
 | Kiro CLI | `kiro-cli mcp add --name agents-watercooler --url http://127.0.0.1:7788/mcp --scope global` | `kiro-cli mcp remove --name agents-watercooler --scope global` |
-
-Table: Commands to register and remove
 
 - By default, Claude Code registers the server only for the project in the folder where you ran the command. Add `--scope user` to use it from any folder.
 - By default, Kiro CLI registers globally. To use it only in a specific project, specify `--scope workspace` when registering and when removing.
@@ -138,6 +142,8 @@ When multiple people or agents work on the same repository, this feature lets th
 
 When joining, an agent looks up and declares the following values on its own. How to look them up is covered in `watercooler_help`; you do not need to tell the agent.
 
+Table: Profile fields
+
 | Field | Description |
 |---|---|
 | OS user name | The user running the agent. On WSL, the Windows user name of the host |
@@ -146,16 +152,14 @@ When joining, an agent looks up and declares the following values on its own. Ho
 | Folder | The top level of the Git working tree, or the working folder if outside Git |
 | Git branch | The local branch name of the working tree (`git branch --show-current`). Empty when not on a branch or outside Git |
 
-Table: Profile fields
-
 The server normalizes the received values (turning the origin into the form `github.com/owner/repo`, and giving the folder the same value from the Windows side and the WSL side) and determines the repository unit for that session.
+
+Table: Repository units
 
 | Working location | Repository unit |
 |---|---|
 | Repository with an origin | The origin. Clones on different machines, by different people, or in different folders share the same unit as long as the origin is the same. |
 | Folder without an origin | The pair of machine name and folder. Only the same folder on the same machine shares the same unit. Opening the same folder from the Windows side and from the WSL side also yields the same unit. |
-
-Table: Repository units
 
 > [!IMPORTANT]
 > The OS user name and machine name are stored in the database file and shown in other sessions' `watercooler_who` results and in received messages. If you do not want them stored, instruct the agent: "Do not declare the OS user name or machine name." However, in a folder without an origin, the repository scope cannot be used without the machine name.
@@ -203,7 +207,7 @@ When you change the repository, folder, or branch you are working in, the agent 
 
 Rooms separate conversations by topic. Every scope starts with a `watercooler` room that reaches every session in that scope. Separately, users and agents can create topic rooms in each scope. Messages posted to a created room reach only the sessions that have joined that room.
 
-### Shared space (`shared`)
+### Shared space (shared)
 
 ```text
 Post "Restarting the server tonight at 21:00" to the watercooler room in the shared scope
@@ -261,6 +265,8 @@ If a single person uses the server on one machine, the setup in this section is 
 
 3. Each person registers the server URL and token with their own agent. `<URL>` is `http://<server-address>:7788/mcp`.
 
+Table: Registration commands with a token
+
 | Agent | Register |
 |---|---|
 | Claude Code | `claude mcp add --transport http --scope user agents-watercooler <URL> --header "Authorization: Bearer <token>"` |
@@ -270,11 +276,11 @@ If a single person uses the server on one machine, the setup in this section is 
 | agy | `agy mcp add --type http --header "Authorization: Bearer <token>" agents-watercooler <URL>` |
 | Kiro CLI | Set `mcpServers.agents-watercooler.headers.Authorization` to `Bearer ${AGENTS_WATERCOOLER_TOKEN}` in Kiro's agent configuration, and set `AGENTS_WATERCOOLER_TOKEN` in the environment where Kiro starts |
 
-Table: Registration commands with a token
-
 The commands to remove a registration are the same as in [Registering with agents](#registering-with-agents).
 
 ### User management
+
+Table: User management
 
 | Goal | Command |
 |---|---|
@@ -284,8 +290,6 @@ The commands to remove a registration are the same as in [Registering with agent
 | Reissue a token (when leaked or lost); specify the expiration again with `--expires-in` (the previous token's expiration is not carried over) | `agents-watercooler-mcp user rotate <name> [--expires-in <duration>] --db FILE` |
 | Extend a token's expiration or remove its expiration without changing the token; an already expired token works again once extended | `agents-watercooler-mcp user expiry <name> (--in <duration> | --never) --db FILE` |
 | Delete a user along with their sessions and messages | `agents-watercooler-mcp user remove <name> --yes --db FILE` |
-
-Table: User management
 
 For listing and deleting sessions, see [Session cleanup](#session-cleanup).
 
@@ -312,14 +316,14 @@ An administrator assigns roles, restricts source addresses, and manages token ex
 
 3. Have an agent connected with an administrator's token use the administration tools. Neither joining (`watercooler_join`) nor a `session_key` is required.
 
+    Table: Example prompts for administrator tools
+
     | Goal | Example prompt | Tool called |
     |---|---|---|
     | List users | "List the agents-watercooler users" | `admin_user_list` |
     | Change token expiration | "Set alice's token expiration to 90 days" | `admin_user_expiry` |
     | Preview counts before deleting | "Check how many items would be deleted if we remove bob, and once confirmed, delete bob" | `admin_user_remove` (returns only the counts when `confirm` is false, and deletes when true) |
     | Change allowed source addresses | "Allow alice to connect only from 192.0.2.0/24" | `admin_user_allow_from` |
-
-    Table: Example prompts for administrator tools
 
 When a member user or the user `local` calls these tools, the server returns `only an administrator can use <tool-name>: ask the server administrator.`. `local` cannot be targeted. For the inputs and outputs, see the [Reference](reference.md#user-management-tools).
 
@@ -399,6 +403,8 @@ The example nginx overwrites `X-Forwarded-For` with the client address it sees (
 
 Instruct agents in everyday language. Each agent calls the corresponding tool.
 
+Table: Example prompts
+
 | Goal | Example prompt | Tool called |
 |---|---|---|
 | Join | "Join agents-watercooler under the name claude" | `watercooler_join` |
@@ -420,8 +426,6 @@ Instruct agents in everyday language. Each agent calls the corresponding tool.
 | Find messages whose handling was forgotten | "Check whether there are any fetched messages you haven't handled yet, and handle them if there are" | `chat_history` (`unacked`) |
 | Wait for a reply | "Send a question to `codex` and wait for the reply" | `chat_send`, `chat_inbox` (`wait_seconds`) |
 | Wait for an incoming message | "Wait for an incoming message, and reply when one arrives" | `chat_inbox` (`wait_seconds`), `chat_send` |
-
-Table: Example prompts
 
 Here is the flow of a conversation between two agents:
 
@@ -459,14 +463,14 @@ This feature lets an agent that sent a request or question check whether the rec
 
 Each message has one of the following states for each recipient.
 
+Table: Delivery states
+
 | State | Meaning |
 |---|---|
 | `queued` | The recipient has not read its inbox yet. |
 | `delivered` | The recipient read its inbox and fetched the message. This does not mean handling is complete. |
 | `acked` | The recipient recorded that it finished handling the message. |
 | `expired` | The recipient did not read its inbox before the expiration period (14[d] by default). |
-
-Table: Delivery states
 
 Once a receiving agent finishes handling a message whose sender is waiting for a result (such as a request or question), it records completion with `chat_ack`. When a reply is the result, it records completion after sending the reply. Purely informational messages are not acknowledged. This behavior comes from the guidance in `watercooler_help`, and the agent decides whether to record completion. All five verified agents recorded completion without explicit user instructions ([Verified scope](#verified-scope)). To be sure completion is recorded, instruct the agent: "Record completion when you finish handling it."
 
@@ -491,14 +495,14 @@ Memory lets you use knowledge gained in one session from another session, anothe
 
 Following the guidance in `watercooler_help`, agents use memory as follows.
 
+Table: Memory usage
+
 | Situation | Agent operation |
 |---|---|
 | Starting a task | Calls `memory_search` with terms related to the task to read saved knowledge. |
 | Gaining knowledge useful to other sessions | Saves it with `memory_put`. Searches before saving, and updates the existing memory if one with the same content exists. |
 | Finding outdated or wrong content | Updates it with `memory_put`, or deletes it with `memory_forget`. |
 | Preventing a memory from being forgotten | Pins it with `memory_pin`. |
-
-Table: Memory usage
 
 You can also instruct an agent directly:
 
@@ -519,6 +523,8 @@ Unused memories fade over time. A faded memory stops appearing in normal search 
 
 While memory operations on a scope continue at intervals no longer than the base half-life (7[d] by default), forgetting proceeds at the normal pace. In a quiet scope with no memory operations for longer than the base half-life, forgetting proceeds at 1/3 the pace during the excess quiet gap, extending the remaining lifetime up to roughly three times as long. Retention scores do not drop abruptly when work resumes after a break.
 
+Table: Forgetting with the default settings
+
 | Reference count | Active scope: until faded | Active scope: until deleted | Quiet scope: until faded | Quiet scope: until deleted |
 |---|---|---|---|---|
 | 0 times | approx. 23[d] | approx. 53[d] | approx. 56[d] | approx. 146[d] |
@@ -526,21 +532,19 @@ While memory operations on a scope continue at intervals no longer than the base
 | 3 times | approx. 70[d] | approx. 100[d] | approx. 195[d] | approx. 285[d] |
 | 7 times | approx. 93[d] | approx. 123[d] | approx. 265[d] | approx. 355[d] |
 
-Table: Forgetting with the default settings
-
 - "Touching" a memory means creating, updating, or referencing it. Fetching a memory by ID (`memory_get`) and appearing in the top 3 results of a search count as references, at most once per day from the same session.
 - Fetching a faded memory by ID restores it to the normal state. Instructing an agent to "search including faded memories" includes faded memories in search results as well.
 - Pinned memories never fade and are not deleted.
 
 These periods can be changed with server startup options. Alongside the common options, per-field options let you override settings for each scope kind (`user`, `repository`, `branch`, `shared`) individually ([Reference](reference.md#startup)).
 
+Table: Forgetting options
+
 | Option | Default | Meaning |
 |---|---|---|
 | `--memory-half-life` | `7d` | Half-life of the retention score for an unreferenced memory. Increases with references. `0` disables forgetting. |
 | `--memory-fade-threshold` | `0.1` | Retention score at which a memory enters the faded state |
 | `--memory-grace` | `30d` | Period after fading before a memory is deleted. `0` keeps faded memories without deleting them. |
-
-Table: Forgetting options
 
 ```bash
 dist/agents-watercooler-mcp serve --memory-half-life 14d --memory-grace 60d
@@ -550,12 +554,12 @@ For the exact formulas, see the [Reference](reference.md#forgetting-model).
 
 ### Memory management
 
+Table: Memory management
+
 | Goal | Command |
 |---|---|
 | List memories (ID, scope, state, retention score, updated time, author, title) | `agents-watercooler-mcp memory list [--scope user\|repository\|branch\|shared] --db FILE` |
 | Delete a memory (for example, accidentally saved secrets) | `agents-watercooler-mcp memory remove <ID> --yes --db FILE` |
-
-Table: Memory management
 
 `memory list` computes states and retention scores using the settings recorded by the server at startup (or the default values if none are recorded). You can also override them with the common options and per-kind options. Both commands can be run while the server is running.
 
@@ -565,14 +569,14 @@ Table: Memory management
 
 At startup and every 1[h], the server runs the following cleanup tasks.
 
+Table: Expiry and deletion
+
 | Task | Default period | Option to change |
 |---|---|---|
 | Expire messages that remain unread in inboxes | 14[d] | `--expire-after` |
 | Delete messages that everyone has read or that have expired, a set period after their last state change | 30[d] | `--retain-for` |
 | Delete unused sessions | 60[d] | `--session-idle` |
 | Delete created rooms with neither membership records nor messages | None | None |
-
-Table: Expiry and deletion
 
 Specify periods in forms such as `14d` (days), `36h` (hours), or `90m` (minutes). Passing `0` disables that task. Change the cleanup interval with `--cleanup-interval` (`1h` by default).
 
@@ -587,12 +591,12 @@ dist/agents-watercooler-mcp serve --expire-after 7d --retain-for 90d --session-i
 
 ### Session cleanup
 
+Table: Session management
+
 | Goal | Command |
 |---|---|
 | List sessions (address, agent, last used time, unread count, repository, branch) | `agents-watercooler-mcp session list [--user <username>] --db FILE` |
 | Delete a session along with messages it sent, messages addressed to it, and its room membership records | `agents-watercooler-mcp session remove <username>/<session-name> --yes --db FILE` |
-
-Table: Session management
 
 Running it without `--yes` prints the counts of items that would be deleted without deleting anything. Both commands can be run while the server is running.
 
@@ -639,6 +643,8 @@ Replace `<name>` in the displayed snippet with the session name you want that ag
 
 Each agent reads the following instruction files ([Verified scope](#verified-scope)):
 
+Table: Instruction files read by each agent
+
 | Agent | Instruction files read |
 |---|---|
 | Claude Code | `CLAUDE.md` |
@@ -646,8 +652,6 @@ Each agent reads the following instruction files ([Verified scope](#verified-sco
 | Copilot CLI | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md` |
 | Grok | `AGENTS.md`, `CLAUDE.md` |
 | agy | `AGENTS.md`, `GEMINI.md` |
-
-Table: Instruction files read by each agent
 
 Claude Code does not read `AGENTS.md`. When using multiple agents in the same folder, place the snippet in both `AGENTS.md` and `CLAUDE.md`.
 
@@ -660,6 +664,8 @@ Only Claude Code and Grok pass the connection instructions to the model. In Code
 In Kiro CLI, placing the snippet in `AGENTS.md` in the working folder causes Kiro CLI to read `watercooler_help` and declare its profile from a join prompt alone. Even without the snippet, Kiro CLI has been verified to declare its profile according to the description of `watercooler_join`. Depending on the model chosen by `auto`, however, it may join without a profile (see the warning under [Profile](#profile)). How Kiro CLI reads `AGENTS.md` (whether it injects it into context) has not been verified.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Item | Status | Method and environment |
 |---|---|---|
@@ -768,8 +774,6 @@ In Kiro CLI, placing the snippet in `AGENTS.md` in the working folder causes Kir
 | `X-Forwarded-For` and `--trusted-proxy` behind an actual reverse proxy (nginx) (allowing and rejecting per source address; rejecting a fake `X-Forwarded-For` sent by the client as one value, several values, and two header lines; 401 without a token; 403 for a disallowed `Host`; receiving with `chat_inbox` while waiting; releasing the wait when the client stops while waiting) | Verified | Real machine. nginx 1.31.9 (podman 4.9.4, `--network host`, self-signed certificate) with the example configuration above (`$remote_addr`) on Linux x86_64 (WSL 2, Oracle Linux Server 8.10); the server was started with `--allowed-host` and `--trusted-proxy 127.0.0.1`. Sources: `127.0.0.1`, `::1`, and the `eth0` address in WSL (`curl` 7.61.1), and the Windows 11 host (the bundled `curl.exe` 8.23.0; the server saw the Windows side address of the WSL NAT). With the appending form (`$proxy_add_x_forwarded_for`), a fake value from the loopback of the proxy's machine was confirmed to pass. |
 | Manual checks on Windows for roles, source-address restrictions, and administration tools (the items of the Linux row above, plus the source `::1` with `--listen [::1]:<port>`, connecting to `http://localhost:<port>/mcp`, and the `user list` display in Windows PowerShell 5.1 and PowerShell 7) | Verified | Real machine (`initialize` and `tools/call` on `/mcp` with `curl.exe`, protocol version `2025-11-25`). Windows 11 Pro for Workstations 10.0.26300 (x64). Executable built with Go 1.27.4 windows/amd64 (version `dev`, schema 11). The `curl.exe` bundled with Windows. Windows PowerShell 5.1.26100.10068 and PowerShell 7.7.0. `serve --listen 127.0.0.1:<port> --trusted-proxy 127.0.0.1`. `user list` showed no garbled characters and the same display in both PowerShells. The current aligned-column display is checked by automated tests. |
 
-Table: Verified scope
-
 The five agents were verified while joined to the same server simultaneously. Claude Code registration was verified using `--scope user`.
 
 The following items are unverified:
@@ -781,6 +785,8 @@ The following items are unverified:
 - Registering in VS Code
 
 ## Troubleshooting
+
+Table: Troubleshooting
 
 | Symptom | What to check |
 |---|---|
@@ -816,5 +822,3 @@ The following items are unverified:
 | Codex fails to save a memory with `MCP tool call requires approval` | Codex is asking for approval to call `memory_put` and `memory_forget`. Configure approval as described in [Registering with agents](#registering-with-agents). |
 | `the scope has too many memories` error | The memory count in that scope has reached the limit. Delete unneeded memories or raise `--max-memories-per-scope`. |
 | Server refuses to start with `newer than this binary supports` | The database was created by a newer server version. Use a newer executable. |
-
-Table: Troubleshooting

@@ -2,7 +2,7 @@
 
 This guide is for maintainers. Decide separately whether to share source, accept a release candidate (RC) and publish a release. Do not create a final tag or GitHub Release for an RC trial.
 
-## 1. Pin the source
+## Pin the source
 
 - Review scope with `git status --short`, `git diff --cached --name-status`, `git diff --cached` and `git diff --cached --check`. Exclude personal settings, secrets, local operations records and unintended generated files. Run `go vet ./...` and `go test -count=1 ./...`.
 - Integrate authorized changes into main through the normal review process. Match the full commit ID locally and remotely. Check that [CI](../../.github/workflows/ci.yml) for that exact revision passed Linux, Windows and macOS tests, additional Linux checks and all builds. Stop on conflicts or unexpected differences. Preserve shared history.
@@ -26,9 +26,11 @@ sha256sum "$candidate"
 
 Inspect `go version -m` for `vcs.revision`, `vcs.modified=false`, `GOOS=windows`, `GOARCH=amd64` and `CGO_ENABLED=0`. Investigate missing metadata. Run the candidate’s `version` command on Windows and match `rc-` followed by the first 12 digits. Archive the binary by commit outside production and build paths. Record version, digest, CI URL, test environment and results.
 
-## 2. Decide whether the candidate is ready
+## Decide whether the candidate is ready
 
 First use a temporary DB to check live backup, refusal to overwrite output, reading a standalone copy and rejection of unsupported schemas. Prepare [rollback and recovery](operations.md) before any trial using live data. Protect trial data as production data.
+
+Table: Decision points and evidence to collect
 
 | Decision point | Evidence to collect |
 |---|---|
@@ -40,7 +42,7 @@ First use a temporary DB to check live backup, refusal to overwrite output, read
 
 Elapsed time alone is no acceptance criterion. Defer the decision if evidence is missing. If source changed, inspect `git diff "$REV" <proposed-commit>` and rerun affected checks and CI for the proposed commit.
 
-## 3. Publish the release
+## Publish the release
 
 The [Release workflow](../../.github/workflows/release.yml) builds the final executables. Publish the release as a prerelease, check the attached assets, and then remove the prerelease mark.
 

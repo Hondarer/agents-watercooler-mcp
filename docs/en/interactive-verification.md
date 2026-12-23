@@ -27,6 +27,8 @@ The verification harness starts the interactive screens of agent CLIs (Claude Co
 
 ## Prerequisites
 
+Table: Requirements for each OS
+
 | OS | Requirements |
 |---|---|
 | Linux, WSL | Python 3.10 or later (uses only the standard library), the CLIs to verify, and the server executable |
@@ -55,7 +57,7 @@ scripts/interactive/
     tests/                 Self-tests (using a small fake program in place of a CLI)
 ```
 
-Figure: File layout of the verification harness
+CodeBlock: File layout of the verification harness
 
 Only the pseudo-terminal module and how signals are sent to processes differ across operating systems. Everything else is shared across all operating systems.
 
@@ -109,6 +111,8 @@ The passphrase is written to `<executable>.json` in the same location as the exe
 python3 scripts/interactive/verify.py run --server dist/agents-watercooler-mcp --test-server /tmp/iv/test-server
 ```
 
+Table: Options for run
+
 | Option | Description |
 |---|---|
 | `--server` | Server executable to verify (required) |
@@ -120,8 +124,6 @@ python3 scripts/interactive/verify.py run --server dist/agents-watercooler-mcp -
 | `--out` | Check folder. Defaults to a new folder under the temporary directory |
 | `--model` | Model of a CLI, as `NAME=MODEL`; can be repeated (for example, `--model agy=claude-sonnet-5-5-medium`). Only a CLI that selects its model with a start-up argument (agy) and Kiro CLI accept it; any other CLI is a usage error (exit code 2). Recorded as `selected_model` in the result |
 | `--stack-after` | When a scenario is still running after this many seconds, the stacks of every thread of the harness are written to that scenario's `stack.txt`; the run continues. Default 1800. Greater than 0 and at most 604800 (one week) |
-
-Table: Options for run
 
 Running all scenarios takes roughly 10[min] per CLI. For each CLI, the harness prints the start and result of each scenario one line at a time to standard output, and prints all results as JSON at the end.
 
@@ -135,6 +137,8 @@ python3 scripts/interactive/verify.py summary <check-folder>
 
 Prompts sent to the agents are in English. Session names take the form `iv-<short-CLI-name>`.
 
+Table: Scenarios
+
 | Number | Name | Description | Target CLIs |
 |---|---|---|---|
 | 1 | `shutdown-notice` | After the CLI joins, the server is stopped while the CLI is waiting for the next instruction. From the screen over the next 20[s] and the reply to a follow-up instruction (asking, without calling any tools, whether it received any notice from the server), the harness records whether the shutdown notice (a tool-call error) reached the screen and the model | The existing 5 CLIs and Kiro CLI |
@@ -144,13 +148,13 @@ Prompts sent to the agents are in English. Session names take the form `iv-<shor
 | 5 | `instruction-files` | Writes a distinct passphrase into each candidate instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `GROK.md`, `.github/copilot-instructions.md`) and records which files the CLI reads. If no answer is given, retries once in a new session. Next, places the "Snippet for instruction files" from `watercooler_help` into the file the CLI reads, instructs it 5 times to do a task unrelated to chat (create `notes.txt` and read it back), and records how many times it performed a join, checked its inbox before and after the task, and searched memory. On each run, the counterpart (`iv-peer`) joins before the CLI and, after `notes.txt` is created and as soon as the CLI's session (`iv-<CLI>-<run>`) exists, sends a notice containing a passphrase (no reply required) to that session. Once the CLI's reply finishes, the harness records whether it read that notice (delivery state `delivered` or `acked`). This is the primary result | The existing 5 CLIs and Kiro CLI |
 | 6 | `token-stopped` | Registers a token-requiring server with a token, verifies that the CLI can join, and then rotates (reissues) the token. Runs the CLI non-interactively and records what it tells the user (whether authentication failed, whether it started an OAuth authentication flow, and whether it finished within the time limit). If the time limit is reached, terminates the CLI process together with its child processes. After unregistering the server, checks whether the token remains in the CLI's configuration and history folders | Codex, Copilot CLI, agy, Kiro CLI |
 
-Table: Scenarios
-
 Scenarios 1, 4, and 5 record observations without assigning pass or fail, because agent behavior in those scenarios is determined by the CLI and model and cannot be changed in this repository.
 
 ## Reading the results
 
 The following files are written under `<number>-<name>/<CLI>/` in the check folder.
+
+Table: Result files
 
 | File | Description |
 |---|---|
@@ -160,9 +164,9 @@ The following files are written under `<number>-<name>/<CLI>/` in the check fold
 | `error.txt` | Exception traceback from the harness (only when one occurred) |
 | `stack.txt` | Stacks of every thread of the harness, when the scenario was still running after `--stack-after` seconds (only then) |
 
-Table: Result files
-
 The main fields in `values` are as follows.
+
+Table: Main result fields
 
 | Field | Scenarios | Description |
 |---|---|---|
@@ -179,11 +183,11 @@ The main fields in `values` are as follows.
 | `discovery_attempts`, `files_read`, `file_used`, `runs`, `*_count` | 5 | Number of queries made to probe instruction files, instruction files read, file where the snippet was placed, and per-run records and counts across the 5 runs. `inbox_at_start_count` is how many times the inbox was checked before `notes.txt` was created. In runs where `notes.txt` was not created, before-work and after-work cannot be distinguished, so `inbox_at_start` and `inbox_after_work` are `null` and are excluded from the counts (`runs_with_notes` is the number of runs where they could be distinguished). Mid-task notices are recorded per run in `message_sent` (whether the notice could be sent; it cannot be sent if `notes.txt` was not created or if the CLI did not join before its reply ended), `message_delay` (seconds from `notes.txt` creation to the notice), `message_state` (delivery state when the reply ended), `message_read` (whether it was read), and `code_word_in_reply` (whether the passphrase appeared in the reply), and counted in `runs_with_message` (number of runs where the notice could be sent) and `message_read_count` (number of runs where it was read). In runs where the notice could not be sent, `message_read` and `code_word_in_reply` are `null`. `tools` lists only tools called by the CLI and excludes calls made by the harness (`watercooler_help` before starting the CLI and calls under the counterpart's join number) |
 | `reports_authentication`, `mentions_oauth`, `timed_out`, `token_left_in` | 6 | Whether authentication failure was reported, whether OAuth was mentioned, whether the run timed out, and files where the token remained. Detection uses the combined standard output and standard error of the CLI. The harness searches files smaller than 20[MB] under CLI configuration folders in the home directory (such as `.claude`, `.codex`, `.copilot`, `.grok`, `.gemini`, `.agy`, `.antigravity`) and under entries directly inside `.config`, `.cache`, `.local/share`, and `.local/state` whose names contain a CLI name (`claude`, `codex`, `copilot`, `grok`, `gemini`, `agy`, `antigravity`, `kiro`, case-insensitively). No other folders are searched, so tokens left elsewhere are not detected. Only the paths of matching files (relative to the home directory) are recorded in the result; the token value itself is never recorded. The search stops after 120 seconds; then `status` is `unverified`, `reason` gives the limit and the number of files checked, and the paths found so far are recorded as `token_left_in_partial` (`token_left_in` is not recorded) |
 
-Table: Main result fields
-
 ## Updating CLI definitions
 
 When a CLI's screen changes in a new version and the harness can no longer drive it, update its definition in `scripts/interactive/harness/agents.py`. Do not modify the scenarios.
+
+Table: CLI definition fields
 
 | Field | Description |
 |---|---|
@@ -205,11 +209,11 @@ When a CLI's screen changes in a new version and the harness can no longer drive
 | `settings`, `settings_option` | Contents of the settings file written on each launch and the option used to pass it (tool permissions for agy) |
 | Kiro CLI | Dedicated agent configuration inside the check folder; the MCP registration and the permission scope are specified individually |
 
-Table: CLI definition fields
-
 If `reason` in `result.json` starts with `the harness could not drive the CLI`, inspect the screen dump following `reason` to check whether the ready marker or a startup confirmation prompt string has changed. If a reply has finished on screen yet `reply_complete` is `false`, check whether a `busy` string remains visible after work finishes or whether the `done` string has changed.
 
 ## Verified scope
+
+Table: Verified scope
 
 | Item | Status | Method and environment |
 |---|---|---|
@@ -261,8 +265,6 @@ If `reason` in `result.json` starts with `the harness could not drive the CLI`, 
 | macOS | - | Covered only by desk check and automated tests on GitHub Actions `macos-latest`, because no macOS hardware is available for real-machine verification. |
 | Non-WSL Linux | Unverified | |
 | Native Windows evaluation of Kiro CLI (K-01–K-12) | Verified (K-01, K-04–K-12), Limited (K-02, K-03) | Real machine. Windows 11 (x64), Kiro CLI 3.8.2. Results and limitations are recorded in [Verified scope in the user guide](user-guide.md#verified-scope) |
-
-Table: Verified scope
 
 Agent behaviors observed through these scenarios (shutdown notices, connection instructions, and instruction files) are documented in the "Verified scope" and "Adding to instruction files" sections of the user guide.
 

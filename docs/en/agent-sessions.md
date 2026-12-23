@@ -12,6 +12,8 @@ The [launcher](../../scripts/watercooler_session.py) lets agents use the [compan
 2. Create the [production](windows-wsl.md) and any needed [development](multi-instance-development.md) registrations on each OS. Use tokens for all of them. Multiple agents on the same OS using one server account can share a registration. Its plaintext token is readable by the same OS user.
 3. Compare `agents-watercooler-mcp connection list` with the table. Override an example port with `--port`. `GW` denotes the Windows gateway as seen from WSL.
 
+Table: Registrations and endpoints for each selection
+
 | Selection | Windows registration and endpoint | WSL registration and endpoint |
 |---|---|---|
 | `production` | `production` → 127.0.0.1:18780 | `production` → GW:18780 |
@@ -71,6 +73,8 @@ Each launch creates a participant name. To resume a conversation, explicitly rej
 
 For tools listed directly in an agent, follow the [native registration instructions](user-guide.md). Companion registrations do not configure native MCP. If settings are merged, verify that exactly the intended Watercooler endpoint is enabled before joining.
 
+Table: Endpoint selection of each CLI with native MCP
+
 | CLI | Endpoint selection |
 |---|---|
 | Codex | Use [dedicated profiles and environment variables](multi-instance-development.md). |
@@ -81,6 +85,8 @@ For tools listed directly in an agent, follow the [native registration instructi
 | Copilot CLI | `copilot --additional-mcp-config @<file>` augments default settings. Exclude an existing differently named server with `--disable-mcp-server <name>` when necessary. |
 
 ## Verification scope
+
+Table: Verified CLI versions
 
 | CLI | Windows 11 x64 | Oracle Linux 8.10 x86_64 (WSL 2) |
 |---|---|---|

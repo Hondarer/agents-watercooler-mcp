@@ -6,6 +6,8 @@ Use this example after checking [Windows and WSL connectivity](windows-wsl.md). 
 
 ## Installation and startup
 
+Table: Contents and handling of each area
+
 | Area | Contents | Handling |
 |---|---|---|
 | Production | Executable, DB, state, logs | Use absolute paths outside the build tree |
