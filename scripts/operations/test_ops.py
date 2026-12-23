@@ -1,6 +1,8 @@
 """Run only against disposable loopback sites."""
 
+import contextlib
 import hashlib
+import io
 import os
 import shutil
 import subprocess as sp
@@ -14,7 +16,9 @@ from unittest.mock import patch
 from check_codex import Client, exchange
 from integration import merge_profile, profiles
 from maintenance import freeze, probe, prune, reset, snapshot, switch
-from wc import HERE, PORT, Site, check, digest, free, run, save, write
+import integration
+import wc
+from wc import HERE, PORT, Site, check, digest, free, read, run, save, write
 
 
 class TestProfiles(unittest.TestCase):
@@ -49,6 +53,81 @@ class TestOperations(unittest.TestCase):
         finally:
             site.stop()
             t.join()
+
+    def test_stale_record(self):
+        # A restart of the PC leaves the PID record without a server.
+        s = self.s
+        save(s.pid, dict(pid=1, exe=str(s.exe), port=s.port))
+        self.assertFalse(s.healthy())
+        self.assertIn("NOT RUNNING", self.output(s.status))
+        t = threading.Thread(target=s.supervise)
+        t.start()
+        try:
+            s.start()
+            self.assertNotEqual(read(s.pid)["pid"], 1)
+            self.assertTrue(s.healthy())
+            self.assertIn("healthy", self.output(s.status))
+        finally:
+            s.stop()
+            t.join()
+        self.assertIn("stopped", self.output(s.status))
+
+    def output(self, action, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            action(*args)
+        return out.getvalue()
+
+    def test_daily_watch(self):
+        s = self.s
+        save(s.pid, dict(pid=1, exe=str(s.exe), port=s.port))
+        with patch("wc.Site", return_value=s), patch.object(s, "start_task") as start:
+            with self.assertRaisesRegex(RuntimeError, "not running"):
+                self.output(wc.main, ["daily"])
+            start.assert_called_once()
+            self.assertEqual(len(list(s.daily.iterdir())), 1)
+            start.reset_mock()
+            with patch("maintenance.snapshot", side_effect=RuntimeError("save failure")):
+                with self.assertRaisesRegex(RuntimeError, "not running"):
+                    self.output(wc.main, ["daily"])
+            start.assert_called_once()
+            start.reset_mock()
+            with patch.object(s, "healthy", return_value=True):
+                self.output(wc.main, ["daily"])
+            s.stop()
+            self.output(wc.main, ["daily"])
+            start.assert_not_called()
+
+    def test_serve_checks_network(self):
+        s = self.s
+        network = dict(gateway="192.0.2.1", cidr="192.0.2.0/24")
+        save(s.state / "network.json", network)
+        # net() starts WSL, so it has to come before the audit of the adapter.
+        calls = []
+        with (
+            patch("wc.Site", return_value=s),
+            patch.object(s, "supervise", side_effect=lambda: calls.append("serve")),
+            patch(
+                "integration.net", side_effect=lambda: calls.append("net") or network
+            ) as net,
+            patch(
+                "integration.firewall", side_effect=lambda *a: calls.append(a[0]) or True
+            ) as rule,
+        ):
+            wc.main(["serve"])
+            self.assertEqual(calls, ["net", "Check", "serve"])
+            rule.side_effect = lambda *a: False
+            with self.assertRaisesRegex(RuntimeError, "Inbound rule changed"):
+                wc.main(["serve"])
+            net.side_effect = lambda: dict(network, gateway="192.0.2.2")
+            with self.assertRaisesRegex(RuntimeError, "WSL network changed"):
+                wc.main(["serve"])
+            self.assertEqual(calls.count("serve"), 1)
+
+    def test_audit_reason(self):
+        # No adapter has this documentation address, so the audit has to fail.
+        network = dict(gateway="192.0.2.1", cidr="192.0.2.0/24")
+        with self.assertRaisesRegex(RuntimeError, r"Firewall audit failed: \S"):
+            integration.firewall("Check", network, self.s.exe)
 
     @patch.dict("maintenance.CONF", keep=7)
     def test_retention(self):

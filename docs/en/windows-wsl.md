@@ -60,10 +60,11 @@ In elevated PowerShell enter the same addresses. Confirm the displayed interface
 ```powershell
 $gw = Read-Host 'Windows gateway IPv4'
 $src = Read-Host 'WSL source IPv4'
-$nic = (Get-NetIPAddress -IPAddress $gw -AddressFamily IPv4).InterfaceAlias
-$nic
-New-NetFirewallRule -Name WatercoolerProductionWSL -DisplayName WatercoolerProductionWSL -Direction Inbound -Action Allow -Protocol TCP -LocalPort 18780 -LocalAddress $gw -RemoteAddress $src -InterfaceAlias $nic
+(Get-NetIPAddress -IPAddress $gw -AddressFamily IPv4).InterfaceAlias
+New-NetFirewallRule -Name WatercoolerProductionWSL -DisplayName WatercoolerProductionWSL -Direction Inbound -Action Allow -Protocol TCP -LocalPort 18780 -LocalAddress $gw -RemoteAddress $src
 ```
+
+The rule names no interface. WSL gets a new adapter when the PC restarts, and a rule that names the old one stops working.
 
 Start in another non-elevated PowerShell window. Press Ctrl+C to stop.
 
