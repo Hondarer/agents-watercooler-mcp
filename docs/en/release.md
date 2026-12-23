@@ -7,7 +7,7 @@ This guide is for maintainers. Decide separately whether to share source, accept
 - Review scope with `git status --short`, `git diff --cached --name-status`, `git diff --cached` and `git diff --cached --check`. Exclude personal settings, secrets, local operations records and unintended generated files. Run `go vet ./...` and `go test -count=1 ./...`.
 - Integrate authorized changes into main through the normal review process. Match the full commit ID locally and remotely. Check that [CI](../../.github/workflows/ci.yml) for that exact revision passed Linux, Windows and macOS tests, additional Linux checks and all builds. Stop on conflicts or unexpected differences. Preserve shared history.
 
-These examples use Bash, Git, Go, GNU Make and `sha256sum`. Start at the repository root with `REV` set to the verified full commit ID. Use an independent worktree to avoid mixing development outputs into the build.
+These examples use Bash, Git, Go, GNU Make and `sha256sum`. Use the newest stable Go, as the build of the final release does. Start at the repository root with `REV` set to the verified full commit ID. Use an independent worktree to avoid mixing development outputs into the build.
 
 ```bash
 set -euo pipefail
@@ -60,7 +60,7 @@ test -z "$remote_tags"
 gh release create "$tag" --target "$REV" --prerelease --title "$tag" --notes-file "$notes"
 ```
 
-Publishing starts the workflow, which tests and builds the commit of the tag. It checks the commit, the clean status, the OS and CPU, and the CGO setting of the six executables, adds a build provenance attestation (a signed record of which workflow of which repository built the file from which commit), and attaches seven files to the release: the six executables and `SHA256SUMS`. If the release already has an asset of the same name, the workflow fails without overwriting it.
+Publishing starts the workflow, which tests and builds the commit of the tag. To include the fixes of the standard library, it uses the newest stable Go at that time, not the version of `go.mod`. It checks the commit, the clean status, the OS and CPU, and the CGO setting of the six executables, adds a build provenance attestation (a signed record of which workflow of which repository built the file from which commit), and attaches seven files to the release: the six executables and `SHA256SUMS`. If the release already has an asset of the same name, the workflow fails without overwriting it.
 
 After the workflow has succeeded, check the assets.
 

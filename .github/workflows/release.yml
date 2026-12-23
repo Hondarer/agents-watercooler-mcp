@@ -29,7 +29,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          # The newest stable Go, for the fixes of its standard library. CI tests the version of go.mod.
+          go-version: stable
+          check-latest: true
       - name: Test
         run: go test -count=1 ./...
       - name: Build all targets
