@@ -7,7 +7,7 @@ RC の試行では正式タグや GitHub Release を作成しません。
 ## ソースを固定する
 
 - `git status --short`、`git diff --cached --name-status`、`git diff --cached`、`git diff --cached --check` で対象を確認し、個人設定、秘密、運用記録、意図しない生成物を除きます。続けて `go vet ./...` と `go test -count=1 ./...` を実行します。
-- 公開を承認された変更を、通常の手順で main に反映します。リモートとローカルで対象コミットの完全な ID を照合し、そのコミットの [CI](../../.github/workflows/ci.yml) で、Linux、Windows、macOS のテスト、Linux の追加検査、全ターゲットのビルドが成功したことを確認します。競合や差分の不一致があれば停止し、共有履歴を書き換えません。
+- 公開を承認された変更を、通常の手順で main に反映します。リモートとローカルで対象コミットの完全な ID を照合し、そのコミットの [CI](../../.github/workflows/ci.yml) で、Linux、Windows、macOS のテスト、Linux と Windows の追加検査、全ターゲットのビルドが成功したことを確認します。競合や差分の不一致があれば停止し、共有履歴を書き換えません。
 
 次の例は Bash、Git、Go、GNU Make と `sha256sum` を使います。  
 Go は、正式版のビルドと同じ、最新の安定版を使います。  
@@ -119,12 +119,12 @@ Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
-| 配布物の全 6 本のビルド情報と、公開した配布物との照合 | 検証済 | `v20261223.0.0`。Go 1.27.5 |
+| 配布物の全 6 本のビルド情報と、公開した配布物との照合 | 検証済 | 手動の照合 (SHA-256、サイズ、ビルド情報)。`v20261223.0.0`。Go 1.27.5 |
 | amd64 版の `version` の実行と一時 DB での検査 | 検証済 | 実機。`v20261223.0.0`。Windows 11 x64、Oracle Linux 8.10 x86_64 (WSL 2) |
-| Windows と Linux の amd64 用の候補版のビルド情報と一時 DB での検査 | 検証済 | 実機。`rc-ac2fa67de314`。Go 1.27.5 |
+| Windows と Linux の amd64 用の候補版のビルド情報と一時 DB での検査 | 検証済 | 実機。`rc-ac2fa67de314`。Go 1.27.5。Windows 11 x64、Linux x86_64 (WSL 2) |
 | Release の公開で起動したワークフローによる、配布物の添付と来歴の証明 | 検証済 | GitHub Actions。`v20261223.0.0`。全 6 本を `gh attestation verify` で確認 |
 | 掲載した Bash の一括の実行、試行環境から正式版への実際の更新 | 未検証 | |
-| Windows と Linux の arm64 の実機 | 未検証 | |
+| Windows と Linux の arm64 の実機 | - | arm64 の実機がないため、クロス ビルドだけを確かめています |
 | macOS の実機 | - | 実機を使えるハードウェアがないため、机上確認と自動テスト (CI の `macos-latest`) だけです |
 
 ## 制限

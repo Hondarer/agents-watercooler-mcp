@@ -21,7 +21,8 @@ Windows 11 x64、PowerShell 7、Windows の Python 3.12 以上 (`python.exe` と
 常用環境は 1 組だけです。
 
 リポジトリのルートで、[検証した配布物](release.md) の Windows amd64 と Linux amd64 を使うか、次の例で同じソースから両方を作ります。  
-例は Go 1.26 以上と Git を使います。新しい PowerShell で実行してください。  
+例は Go 1.26 以上と Git を使います。  
+新しい PowerShell で実行してください。  
 ダウンロードした場合は、下の計算結果を信頼できる配布元の値と照合してから続けます。
 
 ```powershell

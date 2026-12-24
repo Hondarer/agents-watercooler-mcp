@@ -42,7 +42,7 @@ python3 scripts/watercooler_session.py copilot cross --gateway "$gateway" --chec
 
 ## Session-only registrations
 
-Instead of pre-registering, use `--token-file` with a private file containing a single token line. The examples use PowerShell. On WSL use `python3` and supply `--gateway` for production. Verify the destination before sending credentials, especially after a restart that might have changed the WSL gateway.
+Instead of pre-registering, use `--token-file` with a private file containing a single token line. The examples use PowerShell. On WSL use `python3`, and supply `--gateway` for `production` and `cross`. Verify the destination before sending credentials, especially after a restart that might have changed the WSL gateway.
 
 ```powershell
 python scripts/watercooler_session.py claude production --token-file "$HOME/.config/wc/production.token" --check
