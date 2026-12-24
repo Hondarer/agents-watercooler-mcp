@@ -7,7 +7,8 @@ See docs/ja/interactive-verification.md.
   verify.py run --server PATH [--test-server PATH] [--agents claude,codex] [--scenarios 1,2]
                 [--trial N] [--listen ADDR] [--out DIR] [--model NAME=MODEL]
                 [--stack-after SECONDS]
-  verify.py build-test-server --out FILE [--goos windows]   (needs Go; for scenario 4)
+  verify.py build-test-server --out FILE [--goos windows [--goarch arm64]]
+                (needs Go; for scenario 4)
   verify.py summary DIR
 
 --model NAME=MODEL (repeatable) selects the model of a CLI that takes one (agy, and Kiro CLI

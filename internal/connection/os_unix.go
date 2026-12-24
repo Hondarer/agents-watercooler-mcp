@@ -12,9 +12,9 @@ import (
 	"github.com/hondarer/agents-watercooler-mcp/internal/ownerdir"
 )
 
-// defaultDir is $XDG_RUNTIME_DIR/agents-watercooler-mcp/connections, or agents-watercooler-mcp-UID/connections in the
-// temporary directory. macOS uses /tmp, where earlier versions kept their sockets, so that the
-// folder stays where the documents say.
+// defaultDir is $XDG_RUNTIME_DIR/agents-watercooler-mcp/connections. If XDG_RUNTIME_DIR is unset,
+// it is agents-watercooler-mcp-UID/connections in the temporary directory, which on macOS is
+// always /tmp and not $TMPDIR.
 func defaultDir() (string, error) {
 	var base string
 	if xdg := os.Getenv("XDG_RUNTIME_DIR"); xdg != "" {
