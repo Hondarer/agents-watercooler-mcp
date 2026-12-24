@@ -38,10 +38,6 @@ var DeliveryStates = []string{StateQueued, StateDelivered, StateAcked, StateExpi
 // a session must not learn whether another session's message exists.
 var ErrNoSuchMessage = errors.New("no message with that ID was sent by this session")
 
-// ErrSessionGone is returned for a session that no longer exists: it was deleted (by the
-// cleanup of unused sessions, by session remove, or with its user).
-var ErrSessionGone = errors.New("the session was deleted")
-
 // Ack records that the session finished handling the given messages: each delivered delivery
 // of these messages to the session becomes acked, with the time. acked lists the IDs whose
 // delivery to the session is acked now, including those acked before (their time is kept), so
