@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-25 07:05:19 JST
+最終更新日時: 2026-12-25 07:36:11 JST
 最終更新エージェント: claude code / セッション ID: 8463a257-5e92-47b6-965e-da4b7c64cd47
 稼働 OS: Windows
 上流文書: `261224-doc-comment-inventory-overview.md`、`261224-doc-comment-inventory-discussion.md`、`261224-doc-comment-inventory-lightadr.md` (削除あり)
@@ -18,7 +18,7 @@
 
 - 使われていないエラー値 `ErrSessionGone` の削除 (F-021)
 - `watercooler_help` が返す利用ガイドの本文 (F-071 から F-074)
-- `scripts/interactive/verify.py` の `--help` に表示される説明 (F-105 から F-107)
+- `scripts/interactive/verify.py` の `--help` に表示される説明 (F-105 から F-107、BL-001)
 
 Table: 指摘の扱い
 
@@ -40,7 +40,7 @@ Table: 指摘の扱い
 - 重要度が低の指摘は、根拠が当たらなければ直さず、理由を確認記録に書きます。
 - 指摘の行だけを直し、周囲の文の言い換えやコードの整理は行いません。
 - 日本語版と英語版の片方だけに指摘があっても、もう片方に同じ問題があれば一緒に直します。
-- 作業中に見つけた別の問題は直さず、残課題一覧に記録します。
+- 作業中に見つけた別の問題は、その場では直さずに記録します。記録した BL-001 と BL-002 は、「作業中に見つけた問題の修正」のとおり直します。
 
 ## 修正の分担
 
@@ -123,6 +123,13 @@ arm64 の実機の状態は、`release.md` を `user-guide.md` に合わせ、`-
 
 F-216 には、175 行目の付近にある仕様の要約も参照に置き換える案がありますが、要約は残します。スキルを読むエージェントが手順の中で使うためです。要約の誤りは F-209 で直します。
 
+## 作業中に見つけた問題の修正
+
+218 件の指摘にない 2 件も直します。どちらも簡単な修正として、下位のエージェントに行わせます。
+
+- **BL-001**: `scripts/interactive/verify.py` の先頭の説明にある `build-test-server` の書式に、`--goarch` を加えます。
+- **BL-002**: `internal/connection/os_unix.go` の `defaultDir` のコメントから、以前の版への言及を消します。
+
 ## 変更しないもの
 
 - `internal/store/schema/` のすべてのファイル
@@ -132,7 +139,7 @@ F-216 には、175 行目の付近にある仕様の要約も参照に置き換�
 ## 受入条件
 
 1. 218 件すべての結果 (修正、または直さない理由) が、確認記録に書かれていること。
-2. コメントを除いたコードが、Go、Python、シェル スクリプト、PowerShell のどれでも、変更の前後で一致すること。例外は、冒頭に挙げた 3 つだけです。
+2. BL-001 と BL-002 が直っていること。コメントを除いたコードが、Go、Python、シェル スクリプト、PowerShell のどれでも、変更の前後で一致すること。例外は、冒頭に挙げた 3 つだけです。
 3. `go vet ./...` (Linux と macOS 向けを含む) と `go test ./...` が成功すること。リンク、オプション名とツール名、利用ガイドの大きさの検査を含みます。
 4. `scripts/test_watercooler_session.py`、`scripts/interactive/tests`、`scripts/operations/test_ops.py` のテストが成功すること。環境の制約で実行できないものがあれば、その旨を報告します。
 5. `docs/ja/`、`README.md`、`docs/README.md` で、`text_style_jp.py --dry-run` の指摘が 0 件であること。
@@ -145,6 +152,8 @@ F-216 には、175 行目の付近にある仕様の要約も参照に置き換�
 コミットは、コードのコメント、`ErrSessionGone` の削除、利用ガイドの本文、文書、提案書の移動、スキル、案件の記録に分けます。`docs/ja/` と `docs/en/` の同じ変更は、同じコミットに入れます。
 
 ブランチ `feature/doc-comment-inventory` を push して pull request を作り、CI が成功した後にエージェントが `main` へマージ コミットで取り込みます。その後、成果物の承認を依頼します。
+
+BL-001 と BL-002 の修正は、同じ手順で、別のブランチ `fix/doc-comment-inventory-leftovers` から取り込みます。
 
 新しいリリースは行いません。利用ガイドの本文の変更は、次のリリースと、常用サーバーの次の更新から有効になります。
 
