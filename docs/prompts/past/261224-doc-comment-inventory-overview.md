@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-25 07:44:44 JST
+最終更新日時: 2026-12-25 08:06:52 JST
 最終更新エージェント: claude code / セッション ID: 8463a257-5e92-47b6-965e-da4b7c64cd47
 稼働 OS: Windows
 下流文書: `261224-doc-comment-inventory-discussion.md`、`261224-doc-comment-inventory-validation.md`、`261224-doc-comment-inventory-lightadr.md`、`261224-doc-comment-inventory-design.md`
@@ -16,7 +16,7 @@
 
 検討用 Markdown の版: 3
 
-状態: 作業中
+状態: 完了
 
 ## 作業 WBS と進捗管理
 
@@ -50,7 +50,7 @@
     - ✅ 3.1. 最終仕様 (`261224-doc-comment-inventory-design.md`) の作成
     - ✅ 3.2. 受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施
+- ✅ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. 簡単な修正 (下位のエージェント、Opus 5.6 Low)
         - ✅ 4.1.1. まとまり A (`internal/` の `auth`、`cmdline`、`config`、`ownerdir`、`store`)
         - ✅ 4.1.2. まとまり B (`internal/` の `server`、`tools`、`doclinks`、`export`、`profile`、`watercoolercli` と `cmd/`)
@@ -64,18 +64,18 @@
     - ✅ 4.7. `interactive-verification.md` (日英) の修正と検証済みの範囲の整理
     - ✅ 4.8. `operations.md` と `release.md` (日英) の検証の方法と環境の補足
     - ✅ 4.9. `agents-watercooler-connect` の `SKILL.md` の検証済みの表の置き換え
-    - ⏸️ 4.10. まとまり A から D の差分の点検 (Claude Code)
+    - ✅ 4.10. まとまり A から D の差分の点検 (Claude Code)
     - ✅ 4.11. 指摘 218 件の結果の記録 (`261224-doc-comment-inventory-validation.md`)
     - ✅ 4.12. 手元でのテストと受入条件への適合確認
     - ✅ 4.13. コミット、push、pull request の作成、CI の確認、マージ
     - ✅ 4.14. 簡易 ADR (`lightadr.md`) の最終確認と、残課題一覧 (`backlog.md`、必要時) の整理
     - ✅ 4.15. 残課題 2 件 (BL-001、BL-002) の修正 (下位のエージェント、Opus 5.6 Low)
     - ✅ 4.16. 差分の点検と手元でのテスト
-    - 🔁️ 4.17. 残課題の修正のコミット、push、pull request の作成、CI の確認、マージ ← **CURRENT**
+    - ✅ 4.17. 残課題の修正のコミット、push、pull request の作成、CI の確認、マージ
     - ✅ 4.18. 簡易 ADR と残課題一覧の再整理
-- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
-    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
-    - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
+- ✅ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ✅ 5.1. 成果物・検証結果・残課題の提示
+    - ✅ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
 
 ## 対象と参照資料
 
@@ -185,6 +185,8 @@ Table: 棚卸の対象の規模
 | 2026-12-25 07:35 | 第 3 ゲートでの追加の指示 | ユーザーが「残課題はこの案件内で直してしまってください」と指示。案件を続け、最終仕様に BL-001 と BL-002 の修正を加えて着手。修正は下位のエージェント (Opus 5.6 Low) に委譲 |
 | 2026-12-25 07:44 | 残課題 2 件の修正の完了 | 下位のエージェントが `verify.py` の説明と `os_unix.go` のコメントを修正。差分を点検し、コメントを除いたコードが変更前と一致することを確認。残課題一覧は項目がなくなったため削除 |
 | 2026-12-25 07:44 | 残課題の修正の検証 | `go test`、3 つの OS 向けの `go vet`、運用試験 11 件、対話検証の自己試験 (Windows 11 は 99 件成功と 2 件省略、WSL 2 は 101 件成功) が成功。pull request で取り込む |
+| 2026-12-25 07:53 | 残課題の修正の取り込みと第 3 ゲートの再依頼 | pull request #14 の CI が成功し、マージ コミット `581e06a` で取り込み。残課題はなし。成果物の承認を依頼 |
+| 2026-12-25 08:06 | 第 3 ゲートの承認 | ユーザーが成果物を承認 (「はい、承認します。マージしてください。」)。残課題がないため、案件の記録 5 件を `docs/prompts/past/` へ移して完了 |
 
 ## 反映と検証の記録
 
@@ -201,6 +203,6 @@ Table: 受入条件との照合
 | 5 | 適合 | `text_style_jp.py --dry-run` の指摘は 0 件 |
 | 6 | 適合 | 10 文書のすべてで、行の数と状態が日英で一致 |
 | 7 | 適合 | 提案書へのリンクと `K-` の番号は 0 件 |
-| 8 | 適合 | [pull request #13](https://github.com/Hondarer/agents-watercooler-mcp/pull/13) の CI で、Linux、Windows、macOS のテストと全ターゲットのビルドが成功 |
+| 8 | 適合 | [pull request #13](https://github.com/Hondarer/agents-watercooler-mcp/pull/13) と [#14](https://github.com/Hondarer/agents-watercooler-mcp/pull/14) の CI で、Linux、Windows、macOS のテストと全ターゲットのビルドが成功 |
 
 `release.md` の「公開した配布物との照合」は、使った OS が過去の記録になく、方法だけを書きました。218 件にない 2 件 (BL-001、BL-002) もこの案件で直し、残課題はありません。残課題一覧は、項目がなくなったため削除しました。
