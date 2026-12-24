@@ -114,7 +114,8 @@ post() {
 }
 
 # with_key LABEL TOOL ARGUMENTS_JSON: print the arguments with the session's session_key added,
-# except for the tools that take none (watercooler_join, watercooler_help and watercooler_info).
+# except for watercooler_join (its session_key is optional) and watercooler_help and watercooler_info
+# (they take none). The admin_user_* tools take none either, but the probe does not call them.
 with_key() {
 	k=$(key_of "$1")
 	case $2 in
@@ -211,8 +212,9 @@ if tr -d '\r' <"$tmp/headers" | grep -qi '^mcp-session-id:'; then
 	ng "the server returned an Mcp-Session-Id header (an older server?)"
 fi
 
-# Tools other than watercooler_join, watercooler_help and watercooler_info need the session_key of a join: a call
-# without one, or with one the server did not issue, fails with the reason in _meta.
+# Tools other than watercooler_join, watercooler_help, watercooler_info and admin_user_* need the
+# session_key of a join: a call without one, or with one the server did not issue, fails with the
+# reason in _meta.
 out=$(post "$a" "$(tool_request chat_inbox '{}')")
 expect '"isError":true' "chat_inbox without session_key" "$out"
 expect '"agents-watercooler-mcp/reason":"key_missing"' "chat_inbox without session_key" "$out"
