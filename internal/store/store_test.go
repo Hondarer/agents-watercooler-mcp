@@ -218,8 +218,8 @@ func TestConcurrentWriters(t *testing.T) {
 	}
 }
 
-// The memory stage plans full-text search with the FTS5 trigram tokenizer, which finds Japanese
-// text without word boundaries. This checks that the driver's SQLite build provides it.
+// The full-text search of memories uses the FTS5 trigram tokenizer, which finds Japanese text
+// without word boundaries. This checks that the driver's SQLite build provides it.
 func TestFTS5TrigramIsAvailable(t *testing.T) {
 	ctx := context.Background()
 	s := open(t, filepath.Join(t.TempDir(), "watercooler.db"))

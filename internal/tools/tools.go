@@ -296,18 +296,20 @@ func addText[In any](r *Registry, group string, t *mcp.Tool, h textHandler[In]) 
 	}})
 }
 
-// unreadField is embedded in every tool output. It carries the caller's number of unread
-// messages, the way agents notice incoming messages: an MCP server cannot interrupt an agent.
+// unreadField is embedded in the output of every tool that acts as a session (all but
+// watercooler_help, watercooler_info and the admin_user tools). It carries the caller's number of
+// unread messages, the way agents notice incoming messages: an MCP server cannot interrupt an
+// agent.
 type unreadField struct {
 	Unread *int `json:"unread,omitempty" jsonschema:"number of unread messages for your session; when 1 or more, call chat_inbox"`
 }
 
 func (u *unreadField) setUnread(n int) { u.Unread = &n }
 
-// keyField is embedded in the input of every tool that acts as a session (all but watercooler_help
-// and watercooler_info). It is optional in the schema: a call without it gets the error that tells
-// the agent to join (errKeyMissing), not a schema validation error, which would not say how to
-// go on.
+// keyField is embedded in the input of every tool that acts as a session (all but
+// watercooler_help, watercooler_info and the admin_user tools). It is optional in the schema: a
+// call without it (except watercooler_join) gets the error that tells the agent to join
+// (errKeyMissing), not a schema validation error, which would not say how to go on.
 type keyField struct {
 	SessionKey string `json:"session_key,omitempty" jsonschema:"the session_key returned by watercooler_join. Pass it on every call; without it the call fails"`
 }
@@ -355,7 +357,7 @@ func (d *Deps) setJoin(ctx context.Context, j *join) {
 // requestContext returns the context the tool call runs in: ctx, also cancelled when the
 // client closes the HTTP request the call came in.
 //
-// On the stateless HTTP handler, the Go SDK (v1.9.0) does not cancel the context of a tool call
+// On the stateless HTTP handler, the Go SDK (v1.9.1) does not cancel the context of a tool call
 // when the client closes the HTTP request under the protocol versions up to 2025-11-25, nor
 // when such a client cancels the call (notifications/cancelled arrives in another request,
 // with no session to find the call in). Only under 2026-07-28 does it (with

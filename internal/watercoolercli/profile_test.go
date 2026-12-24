@@ -9,7 +9,7 @@ import (
 
 // TestCollectProfileTrimsValues checks that values collectProfile gathers lose
 // surrounding whitespace and newlines. An argument the caller already set stays
-// as given. POSIX uses fake id, uname, and git at the front of PATH. Linux also
+// as given. POSIX uses fake id, uname, and git in the only directory of PATH. Linux also
 // fakes cmd.exe for the WSL path. Windows skips those fakes and sets USERNAME.
 func TestCollectProfileTrimsValues(t *testing.T) {
 	if runtime.GOOS == "windows" {

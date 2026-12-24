@@ -10,7 +10,7 @@ import (
 	"github.com/hondarer/agents-watercooler-mcp/internal/testutil"
 )
 
-// guideOf returns the text of watercooler_help: the guide, with the unread line after joining.
+// guideOf returns the text of watercooler_help: the guide alone, without an unread line.
 func guideOf(t *testing.T, cs *mcp.ClientSession) string {
 	t.Helper()
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "watercooler_help"})

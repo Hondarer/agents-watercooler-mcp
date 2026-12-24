@@ -38,7 +38,8 @@ type RetentionPolicy struct {
 	HalfLife time.Duration
 	// Threshold is the score below which a memory has faded, between 0 and 1 (exclusive).
 	Threshold float64
-	// Grace is how long a faded memory is kept before it is deleted. Zero keeps faded memories.
+	// Grace is how long a faded memory is kept before it is deleted, in effective time (longer
+	// by the clock in a quiet scope). Zero keeps faded memories.
 	Grace time.Duration
 }
 

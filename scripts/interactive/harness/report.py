@@ -1,4 +1,4 @@
-"""Results of the scenarios, as one JSON file per scenario and CLI."""
+"""Results of the scenarios, as one JSON file per scenario, CLI and trial."""
 
 from __future__ import annotations
 

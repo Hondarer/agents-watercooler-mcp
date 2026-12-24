@@ -50,11 +50,12 @@ func (r CleanupResult) Empty() bool {
 //     state but queued, not only acked: messages that are never acked, and expired ones, would
 //     otherwise stay forever. A queued message is kept until it expires.
 //  3. Delete sessions: a session unused for longer than SessionIdle is deleted, with the
-//     messages it sent, the messages addressed to it and every delivery to it. The memories
-//     it wrote stay: a memory outlives its session.
-//  4. Delete memories: a memory that faded more than the grace period ago is deleted, under
-//     the memory's scope-kind retention policy (see retention.go), and the references older than
-//     ReferenceWindow are dropped. The same transaction deletes a memory_scope_activity row
+//     messages it sent or that were addressed to it and their deliveries, and every delivery to
+//     it. The memories it wrote stay: a memory outlives its session.
+//  4. Delete memories: a memory is deleted once the grace period has passed since it faded, in
+//     effective time, which runs slower in a quiet scope (see retention.go), under the memory's
+//     scope-kind retention policy. The references at least ReferenceWindow old are dropped. The
+//     same transaction deletes a memory_scope_activity row
 //     whose scope has no memory and whose last access is older than scopeActivityIdle.
 //     Pinned and faded memories count as memories.
 //  5. Delete rooms: a created room (any room but WatercoolerRoom) with no member and no message is

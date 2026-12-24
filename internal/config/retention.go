@@ -8,7 +8,8 @@ import (
 	"github.com/hondarer/agents-watercooler-mcp/internal/store"
 )
 
-// RetentionOverride holds the supplied items. Nil items inherit their defaults.
+// RetentionOverride holds the supplied items. Nil items keep the value of the policy given to
+// Apply (in RetentionPolicies, the common policy).
 type RetentionOverride struct {
 	HalfLife  *time.Duration
 	Threshold *float64

@@ -243,7 +243,7 @@ func TestMigrationV6ToV7PreservesDataAndSequence(t *testing.T) {
 				t.Fatalf("version = %d, %v; want %d", v, err, len(ms))
 			}
 
-			// Verify existing room and message IDs survived and session.branch defaults to "".
+			// Verify the existing message ID survived and session.branch defaults to "".
 			var body, branch string
 			if err := upgraded.db.QueryRowContext(ctx, "SELECT body FROM messages WHERE id = 30").Scan(&body); err != nil || body != "v6 msg" {
 				t.Errorf("message 30 = %q, %v", body, err)

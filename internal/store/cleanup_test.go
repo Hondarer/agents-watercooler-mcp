@@ -105,7 +105,7 @@ func TestCleanupDeletesMessages(t *testing.T) {
 
 	// A room message: bob fetches and acks it after 10 days, carol never fetches it.
 	room, _ := sendRoom(s, alice, ScopeUser, WatercoolerRoom, "room")
-	// A message without recipients (alice alone in the scope): its sent time counts.
+	// A message without recipients (lonely is alone in the scope of its user): its sent time counts.
 	other := addUser(t, s, "other")
 	lonely := join(t, s, other.ID, "lonely")
 	none, err := sendRoom(s, lonely, ScopeUser, WatercoolerRoom, "nobody hears")
@@ -225,8 +225,8 @@ func TestCleanupZeroDisables(t *testing.T) {
 	if list, _, _ := s.ListSessions(context.Background(), local, 10); len(list) != 2 {
 		t.Errorf("sessions = %d", len(list))
 	}
-	// The default policy runs the three steps in order: expire, then the expired message is
-	// still kept (its last change is now), then the idle sessions go with it.
+	// The default policy enables the three steps of CleanupPolicy, in order: expire, then the
+	// expired message is still kept (its last change is now), then the idle sessions go with it.
 	if r := cleanup(t, s, defaultPolicy); r != (CleanupResult{Expired: 1, Sessions: 2, SessionMessages: 1, SessionDeliveries: 1}) {
 		t.Errorf("default policy: %+v", r)
 	}

@@ -50,8 +50,8 @@ type memorySearchOut struct {
 	Unread   *int         `json:"unread"`
 }
 
-// The five memory tools over MCP: create, search, get, update, pin and forget, with the
-// author, the scope and the unread count in every result.
+// The five memory tools over MCP: create, search, get, update, pin and forget, with the unread
+// count in every result, and the author and the scope in every result but that of memory_forget.
 func TestMemoryTools(t *testing.T) {
 	cs := clients(t, "alice", "bob")
 	alice, bob := cs[0], cs[1]

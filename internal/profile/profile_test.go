@@ -59,7 +59,7 @@ func TestBranch(t *testing.T) {
 		{strings.Repeat("a", MaxBranchLen), strings.Repeat("a", MaxBranchLen), false},
 		{strings.Repeat("a", MaxBranchLen+1), "", true},
 
-		// Every row of the specification table. ␣ is an ASCII space, □ is U+3000.
+		// Every row of the specification table.
 		{"a" + ideo + "b", "a" + ideo + "b", false},
 		{ideo + "foo" + ideo, ideo + "foo" + ideo, false},
 		{" foo ", "foo", false},

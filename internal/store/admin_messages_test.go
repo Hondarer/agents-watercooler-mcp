@@ -9,8 +9,9 @@ import (
 	"time"
 )
 
-// messageFixture is the chapter 5 read model: several users, direct and room messages,
-// every delivery state, a message with no recipient, and a user who is removed at the end.
+// messageFixture is the data of the tests that list, show and export messages: several users,
+// direct and room messages, every delivery state, a message with no recipient, and a user who is
+// removed at the end.
 type messageFixture struct {
 	s                                                         *Store
 	t0, tSolo, tQueued, tHalf, tAck, tRoom                    time.Time
@@ -529,7 +530,7 @@ func signaturesOfMem(ms []Memory) []string {
 	return out
 }
 
-// The default page is 100 messages, newest first, and --before-id continues from there.
+// A page holds at most Limit messages, newest first, and BeforeID continues from there.
 func TestListMessagesPagesByID(t *testing.T) {
 	s, local := openLocal(t)
 	ann, ben := join(t, s, local, "ann"), join(t, s, local, "ben")

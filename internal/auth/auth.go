@@ -22,7 +22,7 @@ const (
 	// malformed, so it is refused before its hash is looked up. Stored hashes are left as
 	// they are; an existing token is replaced with user rotate.
 	TokenPrefix = "awm_"
-	// tokenRandomBytes is the number of random bytes in a token.
+	// tokenRandomBytes gives a token 256 random bits, so that a plain digest is enough (see Hash).
 	tokenRandomBytes = 32
 )
 

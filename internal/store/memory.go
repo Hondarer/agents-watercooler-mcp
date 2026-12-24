@@ -18,8 +18,9 @@ import (
 
 // Memories are short-lived pieces of knowledge that sessions share within a scope, as messages
 // are shared: the memories of scope user are shared by the sessions of one user, those of
-// scope repository by the sessions that declare one repository unit, and those of scope branch
-// by the sessions that declare one repository unit and one branch, whatever their user.
+// scope repository by the sessions that declare one repository unit, those of scope branch
+// by the sessions that declare one repository unit and one branch, whatever their user, and
+// those of scope shared by every session of every user.
 // Every session that can use a scope can read, update, pin and delete all of its memories.
 // A memory of a scope the session cannot use is reported as missing, so that a session does
 // not learn whether it exists.
@@ -97,7 +98,8 @@ type Memory struct {
 	CreatedBy   Author
 	UpdatedBy   Author
 	// Retention is the retention score and Faded whether the memory has faded, both at the
-	// time the memory was read, under the store's RetentionPolicy.
+	// time the memory was read, under the store's policy for the scope kind (Store.Retention).
+	// Export, ExportSelected and RemoveMemory leave them unset.
 	Retention float64
 	Faded     bool
 
@@ -861,9 +863,9 @@ func deleteIdleScopeActivity(ctx context.Context, tx *sql.Tx, now time.Time) err
 	return err
 }
 
-// deleteForgottenMemories deletes the memories that faded more than the grace period ago, and
-// the references older than ReferenceWindow, which no longer keep anything from being counted.
-// It returns the number of memories it deleted.
+// deleteForgottenMemories deletes the memories due for deletion under the policy of their scope
+// kind (see expiredAt), and the references at least ReferenceWindow old, which no longer keep
+// anything from being counted. It returns the number of memories it deleted.
 func (s *Store) deleteForgottenMemories(ctx context.Context, tx *sql.Tx, now time.Time) (int, error) {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM memory_refs WHERE counted_at <= ?", millis(now.Add(-ReferenceWindow))); err != nil {
 		return 0, err
