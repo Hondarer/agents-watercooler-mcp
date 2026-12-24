@@ -11,10 +11,10 @@ import (
 	"github.com/hondarer/agents-watercooler-mcp/internal/store"
 )
 
-// startCleanup runs the periodic cleanup of the store in the background: once at once, then
-// every cfg.CleanupInterval, until stop is called. stop cancels a run in progress (its
-// transaction rolls back and is done again at the next start) and returns when the background
-// work has ended, so the store can be closed after it.
+// startCleanup runs the periodic cleanup of the store in the background: once immediately, then
+// every cfg.CleanupInterval, until stop is called. stop cancels a run in progress (the step being
+// done rolls back, the steps before it stay, and the rest is done at the next start) and returns
+// when the background work has ended, so the store can be closed after it.
 func startCleanup(ctx context.Context, st *store.Store, cfg config.Config) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
@@ -38,7 +38,7 @@ func startCleanup(ctx context.Context, st *store.Store, cfg config.Config) (stop
 }
 
 // cleanupOnce runs the cleanup and logs one line when it did something, and the error when it
-// failed. The line has counts only: no message bodies and no names.
+// failed, unless ctx was cancelled. The line has counts only: no message bodies and no names.
 func cleanupOnce(ctx context.Context, st *store.Store, cfg config.Config) {
 	r, err := st.Cleanup(ctx, cfg.CleanupPolicy())
 	if !r.Empty() {

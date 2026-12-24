@@ -208,8 +208,8 @@ func (s *Store) LeaveRoom(ctx context.Context, sessionID int64, kind, name strin
 	})
 }
 
-// memberCondition is the extra condition of scopeMembers that selects the members of a created
-// room (first argument) other than one session (second argument).
+// memberCondition is the extra condition of scopeMembers that leaves out one session (first
+// argument) and selects the members of a created room (second argument).
 const memberCondition = "s.id <> ? AND s.id IN (SELECT session_id FROM room_members WHERE room_id = ?)"
 
 // Rooms returns the rooms of the session's scopes, in the order of ScopeKinds, each scope's

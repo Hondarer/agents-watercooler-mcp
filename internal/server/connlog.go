@@ -9,7 +9,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// maxClientInfoRunes bounds the client name and version in the connection diagnostics.
+// maxClientInfoRunes bounds each value sent by the client (method, tool, protocol, client name and
+// version) in the connection diagnostics.
 const maxClientInfoRunes = 64
 
 // connLog writes the connection diagnostics of --log-connections, one line per event of a
@@ -86,7 +87,8 @@ func (c *connLog) join(request, join int64) {
 
 // clean makes a value sent by the client safe to write on one line: it drops control
 // characters, format characters (such as those that change the direction of text), line and
-// paragraph separators and quotes, and keeps at most maxClientInfoRunes characters.
+// paragraph separators, quotes and the replacement character (U+FFFD), and keeps at most
+// maxClientInfoRunes characters.
 func clean(v string) string {
 	var b strings.Builder
 	n := 0

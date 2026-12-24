@@ -359,7 +359,7 @@ func TestJoinUnderAnotherNameSwitchesSession(t *testing.T) {
 	if connected["bob"] || !connected["bob-2"] || !connected["alice"] {
 		t.Errorf("connected = %v", connected)
 	}
-	// Messages to the old name wait there; the connection now reads bob-2's inbox.
+	// Messages to the old name wait there; the test client now passes the key of bob-2.
 	testutil.Call[sent](t, alice, "chat_send", map[string]any{"to": "bob", "body": "old"})
 	testutil.Call[sent](t, alice, "chat_send", map[string]any{"to": "bob-2", "body": "new"})
 	in := testutil.Call[inbox](t, bob, "chat_inbox", nil)
@@ -377,7 +377,7 @@ func TestConversationOverHTTP(t *testing.T) {
 	testutil.Call[joined](t, bob, "watercooler_join", map[string]any{"name": "bob"})
 
 	testutil.Call[sent](t, alice, "chat_send", map[string]any{"to": "bob", "body": "over http"})
-	// The join is remembered across the HTTP requests of one MCP session.
+	// The server finds the join by the session_key that the test client passes on every call.
 	in := testutil.Call[inbox](t, bob, "chat_inbox", nil)
 	if len(in.Messages) != 1 || in.Messages[0].Body != "over http" || in.Messages[0].From != "alice" {
 		t.Fatalf("inbox = %+v", in)

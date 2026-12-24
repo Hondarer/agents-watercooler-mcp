@@ -79,7 +79,7 @@ Table: Exit codes
 |---|---|---|
 | 0 | Success | The command completed, or the requested help was shown |
 | 1 | A failure found while running | A missing target, a missing database file, a deletion without `--yes`, a port in use |
-| 2 | An error that the command line alone shows | An unknown subcommand or option, an extra argument, a value out of range, an unusable name, a `--db` path containing `?` |
+| 2 | An error that the command line alone shows | An unknown subcommand or option, an extra argument, a value out of range, an unusable name, a `--db` path that is empty or contains `?` |
 
 For the exit codes of `connection`, `tools`, and `call`, see [Using the CLI from agents that cannot register MCP](cli-without-mcp.md).
 
@@ -96,7 +96,7 @@ Table: serve options
 | `--require-token` | None | Disabled | Requires a token on every request even when listening only on loopback. |
 | `--allowed-host` | Name or IP address | None | Accepted `Host` header name. Repeatable. Used when placing a reverse proxy in front of the server. Specifying this makes tokens mandatory. |
 | `--trusted-proxy` | Address or CIDR | None | Peer whose `X-Forwarded-For` header is read. Repeatable (for example, `127.0.0.1`, `10.0.0.0/8`). Values have the same form as `user allow-from`. Without this option, the header is ignored. By itself, this option does not make tokens mandatory ([Determining the Source Address](#determining-the-source-address)). |
-| `--db` | Path | `watercooler.db` | SQLite database file. Created if missing. Paths containing `?` are not allowed. |
+| `--db` | Path | `watercooler.db` | SQLite database file. Created if missing. An empty value and paths containing `?` are not allowed. |
 | `--inbox-wait-max` | Duration (for example, `30s`, `2m`) | `45s` | Maximum time [chat_inbox](#chat_inbox) waits for a message. Can be set from `0` to `10m`. Setting `0` disables waiting. If set above the agent's tool-call timeout, waiting fails on the agent side. Claude Code 2.1.325 times out at 60[s], so keep this below 60[s] when using Claude Code. |
 | `--connection-idle` | Period | `1h` | Time without a call passing the session key (`session_key`) before a join ends ([End of a Join](#end-of-a-join)). `0` never ends a join by time. Unlike `--session-idle`, this does not delete sessions or messages. |
 | `--expire-after` | Period | `14d` | Period before an unread (`queued`) delivery becomes `expired` ([Expiry and Deletion](#expiry-and-deletion)). `0` disables expiry. |
@@ -186,7 +186,7 @@ Table: User management commands
 | `user list` | Lists users. | A header row (`NAME`, `ROLE`, `CREATED`, `SESSIONS`, `LAST_USED`, `EXPIRES`, `ALLOW_FROM`) followed by rows with name, role (`admin` or `member`), creation timestamp, session count, last used timestamp, token expiration timestamp, and allowed source addresses (columns aligned with two or more spaces; timestamps in RFC 3339 UTC; `-` when absent). `ALLOW_FROM` is comma-separated in canonical form, or `-` when unrestricted. Tokens and hashes are not shown. |
 | `user rotate` | Issues a new token and invalidates the old one. The user and their data remain. With `--expires-in`, sets an expiration time on the new token; the previous token's expiration is not carried over. | Same as `user add` |
 | `user expiry` | Changes only the expiration time without changing the token. `--in` sets expiration to a period from now; `--never` removes expiration. Exactly one of the two is required. An already expired token becomes usable again when extended. | On standard output, one line with the result (user name and the new expiration timestamp or no expiration) |
-| `user remove` | Deletes the user, their sessions, messages sent or received by those sessions, delivery records, memories in that user's `user` scope, and room membership records of those sessions. Memories in the `repository`, `branch`, and `shared` scopes created by that user are kept (the author name is shown as recorded at save time). Without `--yes`, prints the counts to be deleted to standard error and exits with code 1 without deleting anything. | Counts of deleted items |
+| `user remove` | Deletes the user, their sessions, messages sent by those sessions, direct messages addressed to them, delivery records, memories in that user's `user` scope, and room membership records of those sessions. Room messages sent by other users are kept; only their delivery records to those sessions are deleted. Memories in the `repository`, `branch`, and `shared` scopes created by that user are kept (the author name is shown as recorded at save time). Without `--yes`, prints the counts to be deleted to standard error and exits with code 1 without deleting anything. | Counts of deleted items |
 
 - Periods use the same format as server period options (`90d`, `1d12h`, `36h`, where `d` is 24 hours). Values under 1 second are a syntax error. The expiration time is the command execution time plus the period.
 - When `--expires-in` is omitted, the issued token does not expire.
@@ -206,7 +206,7 @@ Table: User and token rules
 | User name | 1 to 64 characters (after normalization). Normalized using RFC 8265 `UsernameCaseMapped`, folding uppercase to lowercase, normalizing full-width and half-width forms (full-width ASCII alphanumerics to half-width, half-width katakana to full-width), and applying NFC. Unicode letters, digits, and combining marks permitted by the profile, plus ASCII `.`, `_`, `-`, and `@`, are allowed. Spaces, control characters, other ASCII symbols (such as `/` and `:`), non-ASCII symbols and punctuation, emoji, invisible characters disallowed by contextual rules, and mixed bidirectional strings are not allowed. There is no restriction on the leading character. Storage and matching use the normalized value (for example, `Alice` becomes `alice`). |
 | Reserved name | `local` is the user for requests without a token (checked after normalization). It cannot be added or removed, have tokens issued, or have its role or allowed source addresses changed. It also cannot be targeted by user management tools. |
 | Role | `member` (member) or `admin` (administrator). The default is `member`. Changed via `user add --admin` and `user role`, never via MCP tools. `local` is always `member`. |
-| Token format | A 47-character string consisting of `awm_` followed by 43 characters of unpadded URL-safe Base64 encoding 32 random bytes. The `awm_` prefix makes tokens left in files or logs easy to find by search. Matches the regular expression `awm_[A-Za-z0-9_-]{43}`. Tokens not matching this format (including ones starting with `alm_`) are rejected as malformed before hash lookup (status code 401, `WWW-Authenticate: Bearer error="invalid_token"`). Reissue tokens with `user rotate`. |
+| Token format | A 47-character string consisting of `awm_` followed by 43 characters of unpadded URL-safe Base64 encoding 32 random bytes. The `awm_` prefix makes tokens left in files or logs easy to find by search. Matches the regular expression `awm_[A-Za-z0-9_-]{43}`. Tokens not matching this format are rejected as malformed before hash lookup (status code 401, `WWW-Authenticate: Bearer error="invalid_token"`). Reissue tokens with `user rotate`. |
 | Allowed source addresses | Per-user list of addresses or CIDRs. Without a list, the user can connect from anywhere. Value syntax and normalization follow the bullets above. For evaluation, see [Source Address Restrictions](#source-address-restrictions). |
 | Token storage | Only the SHA-256 hash is stored in the database. The token is shown once when issued and cannot be retrieved later. |
 | Token expiration | Can be set at issuance with `--expires-in` (no expiration if omitted). Evaluated against the server clock: if the current time is at or past the expiration time, the token is expired. Can be extended without changing the token via `user expiry`. When a token expires, the user, sessions, messages, and memories remain. The user `local` has no expiration. |
@@ -238,7 +238,7 @@ Table: Commands for managing and exporting sessions, messages, and memories
 | Command | Behavior | Output |
 |---|---|---|
 | `session list` | Lists sessions ordered by address. `--user` filters to a single user (normalized by the user name rules); specifying a nonexistent user exits with code 1. | A header row followed by rows with address (`user/session`), agent name, last used timestamp, unread count, repository unit, and branch (columns aligned with two or more spaces; `-` when absent) |
-| `session remove` | Deletes the session along with messages it sent, messages addressed to it, delivery records, and room membership records. Memories written by that session are kept. Without `--yes`, prints the counts to be deleted to standard error and exits with code 1 without deleting anything. Exits with code 1 if the session does not exist. | Counts of deleted items |
+| `session remove` | Deletes the session along with messages it sent, direct messages addressed to it, delivery records, and room membership records. Memories written by that session are kept. Without `--yes`, prints the counts to be deleted to standard error and exits with code 1 without deleting anything. Exits with code 1 if the session does not exist. | Counts of deleted items |
 | `memory list` | Lists memories ordered by scope, identifier, and ID. `--scope` filters by scope kind, and `--scope-id` paired with `--scope` filters by identifier. State and retention score are computed using the forgetting settings the server recorded in the database at startup as defaults (or `7d` and `0.1` if none are recorded). The common options (`--memory-half-life`, `--memory-fade-threshold`) override those defaults, and per-kind options (`--memory-user-half-life`, `--memory-user-fade-threshold`, `--memory-repository-half-life`, `--memory-repository-fade-threshold`, `--memory-branch-half-life`, `--memory-branch-fade-threshold`, `--memory-shared-half-life`, `--memory-shared-fade-threshold`) take precedence over the common options. Recorded settings are not modified, and listing does not count as a reference. | A header row followed by rows with ID, scope kind, identifier, state (`pinned`, `active`, `faded`), retention score (truncated after two decimal places), updated timestamp, author (`user/session`), and title (columns aligned with two or more spaces; `-` when there is no identifier). For memories without a title, up to 40 characters of the first line of the body are shown. |
 | `memory remove` | Deletes a memory. Without `--yes`, prints the scope and title of the memory to be deleted to standard error and exits with code 1 without deleting anything. Exits with code 1 if the memory does not exist. | ID, scope, and title of the deleted memory |
 | `message list` | Lists messages newest first (descending ID). Along with `FILTERS`, `--state queued\|delivered\|acked\|expired` selects messages having at least one delivery in that state. `--limit N` (at least 1, default 100) caps the number returned, and `--before-id ID` (at least 1) selects messages with IDs smaller than that value. `--details` prints an indented line per recipient (`user/session`, state, timestamp of entering that state) beneath each message row, indented to the `SENT` column; the recipient lines are aligned with each other. Message bodies are not shown. | A header row (`ID`, `SENT`, `FROM`, `TO`, `SCOPE`, `SCOPE_ID`, `QUEUED`, `DELIVERED`, `ACKED`, `EXPIRED`) followed by rows per message (columns aligned with two or more spaces; `SCOPE_ID` is `-` when there is no identifier; `SENT` is RFC 3339 UTC, `TO` is the room name or `user/session`, and the last four columns are delivery counts in each state) |
@@ -522,7 +522,7 @@ The result is text-only: plain Markdown rather than JSON. Because it takes no se
 
 With the default configuration, the body is at most 19,300 bytes. Because Copilot CLI (1.0.114) read a 19,500-byte tool result directly while saving a 20,600-byte result to a temporary file to read in chunks, the cap is kept safely below 19,500 bytes.
 
-The guide consists of the following sections. Tool names, scope names, limits (`--max-body-bytes`, `--max-unread`, `--max-sessions-per-user`, `--max-rooms-per-scope`, `--max-memory-bytes`, `--max-memories-per-scope`), maximum wait time (`--inbox-wait-max`), expiry and deletion periods (`--expire-after`, `--retain-for`, `--session-idle`), forgetting settings (`--memory-half-life`, `--memory-fade-threshold`, `--memory-grace`, and the computed days until fading, or per-kind values when they differ), default and maximum fetch limits, and the shutdown error text are populated directly from the server implementation and active configuration.
+The guide consists of the following sections. Tool names, scope names, limits (`--max-body-bytes`, `--max-unread`, `--max-sessions-per-user`, `--max-rooms-per-scope`, `--max-memory-bytes`, `--max-memories-per-scope`), maximum wait time (`--inbox-wait-max`), expiry and deletion periods (`--expire-after`, `--retain-for`, `--session-idle`), the idle time that ends a join (`--connection-idle`), forgetting settings (`--memory-half-life`, `--memory-fade-threshold`, `--memory-grace`, and the computed days until fading, or per-kind values when they differ), default and maximum fetch limits, and the shutdown error text are populated directly from the server implementation and active configuration.
 
 Table: Structure of the watercooler_help body
 
@@ -610,7 +610,7 @@ Error cases:
 
 ### admin_user_remove
 
-Deletes a user or previews the counts to be deleted. Deletes the same items as `user remove` (the user, their sessions, messages sent or received by those sessions, delivery records, and memories in that user's `user` scope) while keeping memories in the `repository`, `branch`, and `shared` scopes.
+Deletes a user or previews the counts to be deleted. Deletes the same items as `user remove` (the user, their sessions, messages sent by those sessions, direct messages addressed to them, delivery records, and memories in that user's `user` scope) while keeping memories in the `repository`, `branch`, and `shared` scopes.
 
 Table: admin_user_remove arguments
 
@@ -747,8 +747,8 @@ Table: folder normalization
 
 - Path separators are normalized to `\` for Windows paths and `/` otherwise, collapsing duplicates and stripping trailing separators. `.` and `..` segments are resolved lexically.
 - Drive paths and UNC paths are folded to lowercase throughout. For WSL share paths, only the `\\wsl.localhost\<distro>` prefix is lowercased while the remaining Linux path preserves case—except when that remainder starts with `\mnt\<single-letter>` (a Windows drive mounted in WSL), in which case it is converted to a lowercased Windows drive path. This check runs after resolving `.` and `..`.
-- Relative paths produce an error.
-- `wsl_distro` is used solely to convert `folder` in the same call and is not stored.
+- Relative paths and UNC paths without a share name (such as `\\server`) produce an error.
+- `wsl_distro` is used solely to convert `folder` in the same call and is not stored. Values containing `/` or `\`, and the values `.` and `..`, produce an error.
 - `origin`, `folder`, and `wsl_distro` must each be at most 1024 characters before normalization.
 
 **`branch`**: Normalized by the following steps:
@@ -928,14 +928,15 @@ Table: watercooler_join output
 
 Error cases:
 
-- `name` is empty, exceeds 64 characters after normalization, or contains disallowed characters.
+- `name` is empty or exceeds 64 characters after normalization, or contains disallowed characters.
 - The user has reached the session limit (`--max-sessions-per-user`, 500 by default) and tried to join under a new name (joining an existing name still succeeds).
 - `agent`, `os_user`, or `machine` exceeds 128 characters.
 - `os_user` or `machine` looks like an unexpanded shell variable.
 - `machine` is `sandbox`, `localhost`, or `localhost.localdomain` after lowercasing.
 - A host or path cannot be extracted from `origin`, or `origin` uses an unsupported URL scheme.
-- `folder` is not an absolute path.
-- `wsl_distro` was passed without `folder`.
+- `folder` is not an absolute path, or is a UNC path without a share name.
+- `wsl_distro` was passed without `folder`, contains `/` or `\`, or is `.` or `..`.
+- `origin`, `folder`, or `wsl_distro` exceeds 1024 characters.
 - There is no origin and `folder` is present without `machine` (evaluated including previously recorded values).
 - `branch` exceeds 255 characters, contains ASCII space, control characters, `:`, `~`, `^`, `?`, `*`, `[`, or `\`, or equals `HEAD` (uppercase).
 
@@ -1046,7 +1047,7 @@ Table: chat_room actions
 |---|---|
 | `create` | Creates the room and joins the caller to it. If a room with that name already exists, joins the caller without creating a new room and returns `created: false`. If `watercooler` is specified, creates neither a room nor a membership record (`created: false`, `joined: true`). |
 | `join` | Joins the caller to the room. Succeeds even if already joined. Fails if the room does not exist. |
-| `leave` | Removes the caller's membership record. Succeeds even if not joined. Fails if `watercooler` is specified. |
+| `leave` | Removes the caller's membership record. Succeeds even if not joined. Fails if the room does not exist or if `watercooler` is specified. |
 | `list` | Lists rooms in all usable scopes (or the specified scope), including `watercooler`. |
 
 Table: chat_room output (create, join, leave)
@@ -1077,7 +1078,7 @@ Error cases:
 - `scope` is unusable (missing repository unit or branch); the error message gives the same guidance as [chat_send](#chat_send).
 - `room` violates the room naming rules.
 - In `create`, the scope has reached the created-room limit (`--max-rooms-per-scope`, 100 by default).
-- In `join`, no room with that name exists; the error message points to `create` and `list`.
+- In `join` or `leave`, no room with that name exists; the error message points to `create` and `list`.
 - In `leave`, `watercooler` was specified.
 
 ### chat_inbox
@@ -1558,7 +1559,7 @@ Table: Verified scope
 - The server does not listen over HTTPS directly. When listening on a non-loopback address (`--allow-remote`), tokens and message bodies travel unencrypted; use it only on a trusted network or place an HTTPS-terminating reverse proxy in front.
 - There are only two user roles, `member` and `admin`, with no finer-grained permissions. Joining, chat, and memory operations do not differ by role.
 - Source-address restrictions are per-user allowlists; users without an allowlist can connect from anywhere. `Forwarded` (RFC 7239) is not read, and `X-Forwarded-For` is consulted only when `--trusted-proxy` is configured ([Determining the Source Address](#determining-the-source-address)).
-- Tokens are 47-character strings starting with `awm_`; tokens not matching this format (including ones starting with `alm_`) are rejected as invalid and must be reissued with `user rotate`. Tokens expire only when issued with an expiration period; if a token leaks, invalidate it with `user rotate`.
+- Tokens are 47-character strings starting with `awm_`; tokens not matching this format are rejected as invalid and must be reissued with `user rotate`. Tokens expire only when issued with an expiration period; if a token leaks, invalidate it with `user rotate`.
 - Information managed by this server (messages and memories) is designed for sharing and must not contain confidential data. Server access control (token authentication) is separate from sharing boundaries among connected users: connected users can share broadly, and the `shared` scope is always open to every session of every user.
 - Sessions of other users are reachable when declaring the same repository unit (or the same repository unit and branch) or when using the `shared` scope.
 - Room membership controls whether posts are queued as unread, not read visibility: every room message in a currently usable scope can be read via `chat_history` regardless of membership.
@@ -1573,7 +1574,7 @@ Table: Verified scope
 - Folders are compared as declared path strings without resolving symbolic links. On WSL, only Windows drives mounted under `/mnt/<drive-letter>` normalize to the same folder path as on Windows; custom mount points produce distinct values.
 - Agents running commands inside a sandbox on WSL may be unable to query the Windows host (`os_user`, `machine`); in that case, use `cat /etc/hostname` for `machine` and omit `os_user`.
 - If `/etc/wsl.conf` sets a custom `[network]` `hostname` on the Linux side that differs from the Windows computer name, sandboxed WSL sessions and Windows sessions get different `machine` values and cannot share a folder-based repository unit without an origin.
-- Executables for `windows-arm64` and macOS (`darwin-amd64`, `darwin-arm64`) are cross-compiled only; runtime behavior on those targets is not guaranteed.
+- Executables for `linux-arm64`, `windows-arm64`, and macOS (`darwin-amd64`, `darwin-arm64`) are cross-compiled only; behavior on real machines is not guaranteed. On macOS, automated tests also run in CI (`macos-latest`).
 - `chat_history` can read only messages sent or received by the caller's session and room messages in scopes currently usable by the caller. Direct messages between two other sessions are never readable, and for rooms in scopes no longer usable after switching repository unit or branch, only messages sent or received by the caller remain readable.
 - Calling `chat_ack` is left to the agent's discretion; the server does not enforce acknowledgment.
 - `recipients` in `chat_status` lists at most 100 entries (while `counts` always includes all recipients).
@@ -1583,7 +1584,7 @@ Table: Verified scope
 - The server cannot detect when an agent CLI exits: `connected` in `watercooler_who` stays `true` until `--connection-idle` (1[h] by default) has elapsed since the last call passing the session key, and the shutdown grace check ([Shutdown Notification](#shutdown-notification)) counts those active joins as well.
 - Session keys exist only in server memory. After a server restart or an idle-ended join, the session is not active again until the agent calls `watercooler_join` with the same name; whether an agent automatically follows the error prompt to rejoin depends on the CLI and model ([Verified scope in the User Guide](user-guide.md#verified-scope)).
 - Because agents pass `session_key` as a tool argument, the key is recorded in agent conversation transcripts. Any process authenticating as the same user that obtains the key can call tools as that session; another user's requests cannot use the key.
-- On Windows, Kiro CLI in a Git repository folder may join without reading `watercooler_help` and omit profile values if instructed only to join under a given name; the server accepts profile-less joins. Adding the `watercooler_help` snippet to `AGENTS.md` in the working folder or explicitly instructing Kiro CLI to follow `watercooler_help` makes it declare its profile ("Profile" in the User Guide).
+- Kiro CLI (`auto`, with no model specified) may join without reading `watercooler_help` if instructed only to join under a given name. In the cases checked, it declares its profile by following the description of `watercooler_join`, but the outcome can change with the model that `auto` chooses. The server accepts profile-less joins. If a session is missing its repository unit or branch, add the `watercooler_help` snippet to `AGENTS.md` in the working folder, or instruct Kiro CLI to follow `watercooler_help` and join again ([Profile](user-guide.md#profile) in the User Guide).
 - When a user interrupts a waiting tool call in Kiro CLI, Kiro CLI neither closes the HTTP request nor sends a cancellation notification, so `chat_inbox` on the server continues waiting until the requested duration (up to `--inbox-wait-max`). Any message fetched during that wait can still be recovered via `chat_history` with `unacked: true`.
 - Messages and sessions are permanently deleted after the periods in [Expiry and Deletion](#expiry-and-deletion) and cannot be recovered; run `export` beforehand to preserve records. HTTP requests are limited to 4[MiB].
 - Memories in the `repository`, `branch`, and `shared` scopes can be updated or deleted by any session able to use that scope (including sessions of other users, and every session on the server for `shared`). Another user can accidentally or intentionally overwrite or delete a memory; `updated_by` records who last updated it, and there is no revision history or undo.

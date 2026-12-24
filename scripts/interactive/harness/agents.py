@@ -2,8 +2,8 @@
 
 A definition holds what differs between CLIs: the commands, the dialogs a fresh folder shows
 at start-up and the keys that answer them, the text that shows the CLI is ready for an
-instruction, and the keys that end it. Where a value differs between operating systems, the
-definition holds one per system. Update a definition when a new CLI version changes its
+instruction, and the keys that end it. Where a screen text differs between operating systems,
+the same field lists the text of each. Update a definition when a new CLI version changes its
 screen; the checks themselves (scenarios) do not change.
 
 Permissions are given up front by options where a CLI has an option that is narrow enough.
@@ -484,8 +484,8 @@ class Agent:
         longer than settle while a tool runs. Permission prompts of the definition (approvals)
         are answered on the way and counted. When the definition lists texts shown after
         an instruction is finished (done), one of them must also have appeared in the output
-        after the word: a line of an earlier instruction that is still on the screen does not
-        count.
+        after the word or after the instruction's own line (see _finished): a line of an earlier
+        instruction that is still on the screen does not count.
         """
         assert self.term
         word, ask = screen.completion()

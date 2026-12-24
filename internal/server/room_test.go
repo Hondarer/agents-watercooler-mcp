@@ -22,8 +22,8 @@ type roomOut struct {
 	} `json:"rooms"`
 }
 
-// Rooms over MCP: two users of one repository create, join, post to and leave a room; a later
-// session reads the room's past messages; names fold case.
+// Rooms over MCP: two users of one repository create, join, post to, list and leave a room; names
+// fold case.
 func TestChatRoom(t *testing.T) {
 	base, sess := tokenServer(t, config.Default())
 	aliceToken, bobToken := newUser(t, sess, "alice"), newUser(t, sess, "bob")

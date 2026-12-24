@@ -1,6 +1,7 @@
 // Package export writes the messages and memories of the watercooler as Markdown files, one file
 // per conversation and one per scope of memories. It holds the file layout, the file name
-// rules and the Markdown form; the data comes from store.Store.Export, and no SQL lives here.
+// rules and the Markdown form; the data comes from store.Store.Export or
+// store.Store.ExportSelected, and no SQL lives here.
 //
 // Layout under the output directory:
 //
@@ -11,8 +12,8 @@
 // The shared scope has no identifier, so its names carry no suffix: chat/shared/ holds its
 // conversations and memory/shared.md its memories.
 //
-// A and B are the addresses (user/name) of the two sessions, in address order. Each name is
-// passed through SafeName.
+// A and B are the addresses (user/name) of the two sessions, in address order. Each file or
+// directory name under chat/ and memory/ is passed through SafeName as a whole, without .md.
 package export
 
 import (
@@ -120,8 +121,8 @@ type Summary struct {
 type Reader func(onMessage func(store.ExportMessage) error, onMemory func(store.Memory) error) error
 
 // WriteMarkdown writes what read passes into Markdown files under dir, which is created when
-// missing. A file of the same name is overwritten; other files in dir are left alone. The
-// memory directory is created only when there is a memory.
+// missing, unless read passes nothing. A file of the same name is overwritten; other files in dir
+// are left alone. The memory directory is created only when there is a memory.
 func WriteMarkdown(dir string, read Reader) (Summary, error) {
 	var sum Summary
 	var cur *os.File

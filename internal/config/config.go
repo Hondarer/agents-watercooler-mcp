@@ -35,7 +35,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// DBPath is the SQLite database file. It is created when missing.
 	DBPath string
-	// ShutdownTimeout bounds how long in-flight requests may finish after a stop signal.
+	// ShutdownTimeout bounds the whole stop after a stop signal: waiting for joined sessions and
+	// then letting in-flight requests finish share it.
 	ShutdownTimeout time.Duration
 	// InboxWaitMax is the longest a chat_inbox call may wait for a message (its wait_seconds
 	// argument is capped at it). Zero disables waiting. It must stay below the tool-call time
@@ -63,7 +64,7 @@ type Config struct {
 	CleanupInterval time.Duration
 
 	// Limits of the stored data (see store.Limits). Lowering one deletes nothing: it applies
-	// to new messages and new sessions.
+	// to new messages, new sessions and new rooms.
 	MaxBodyBytes       int
 	MaxUnread          int
 	MaxSessionsPerUser int
@@ -72,10 +73,13 @@ type Config struct {
 	MaxMemoryBytes      int
 	MaxMemoriesPerScope int
 
-	// The forgetting model of memories (see store.RetentionPolicy), the same for every scope.
+	// The forgetting model of memories (see store.RetentionPolicy).
 	// MemoryHalfLife is the half-life of a memory never referenced (0 disables forgetting),
 	// MemoryFadeThreshold the retention score below which a memory has faded, and MemoryGrace
 	// how long a faded memory is kept before the cleanup deletes it (0 keeps it).
+	// MemoryRetentionByKind overrides these common values for single scope kinds: its keys are
+	// those of store.ScopeKinds (Validate does not check other keys), and a nil item keeps the
+	// common value.
 	MemoryHalfLife        time.Duration
 	MemoryFadeThreshold   float64
 	MemoryRetentionByKind map[string]RetentionOverride
@@ -91,7 +95,7 @@ type Config struct {
 const (
 	// MinCleanupInterval is the smallest CleanupInterval.
 	MinCleanupInterval = time.Second
-	// MaxMaxBodyBytes is the largest MaxBodyBytes.
+	// MaxMaxBodyBytes is the largest MaxBodyBytes and the largest MaxMemoryBytes.
 	MaxMaxBodyBytes = 1 << 20
 )
 
@@ -253,7 +257,7 @@ func (c Config) ListensRemote() bool {
 //   - RequireToken protects loopback from the other users of this machine.
 //
 // TrustedProxies is not one of these. It only says which peer may supply a source address.
-// A proxy in front of the server still needs AllowedHosts, as it did before.
+// A proxy in front of the server still needs AllowedHosts.
 func (c Config) TokenRequired() bool {
 	return c.ListensRemote() || len(c.AllowedHosts) > 0 || c.RequireToken
 }

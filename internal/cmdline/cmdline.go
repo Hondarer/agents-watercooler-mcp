@@ -32,7 +32,8 @@ type Command struct {
 	Run func(f *Flags, args []string, stdout, stderr io.Writer) int
 	// Group is run instead of Run when it is set.
 	Group *Group
-	// Hidden leaves the command out of the help: a command that was removed and only tells so.
+	// Hidden leaves the command out of the help: an alias, or a command that was removed and
+	// only tells so.
 	Hidden bool
 }
 

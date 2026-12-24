@@ -4,22 +4,25 @@
 This is a development and test tool of this repository; it is not part of the release.
 See docs/ja/interactive-verification.md.
 
-  verify.py run --server PATH [--agents claude,codex] [--scenarios 1,2] [--trial N] [--out DIR]
-                [--model NAME=MODEL] [--stack-after SECONDS]
+  verify.py run --server PATH [--test-server PATH] [--agents claude,codex] [--scenarios 1,2]
+                [--trial N] [--listen ADDR] [--out DIR] [--model NAME=MODEL]
+                [--stack-after SECONDS]
   verify.py build-test-server --out FILE [--goos windows]   (needs Go; for scenario 4)
   verify.py summary DIR
 
---model NAME=MODEL (repeatable) selects the model of a CLI that takes one on its interactive
-screen (agy, and Kiro CLI through the option it already has) and records it as selected_model.
+--model NAME=MODEL (repeatable) selects the model of a CLI that takes one (agy, and Kiro CLI
+through the option it already has), on the interactive screen and in the one-shot run of
+scenario 6, and records it as selected_model.
 When a scenario is still running after --stack-after seconds (default 1800), the stacks of
 every thread of this process are written to stack.txt in that scenario's folder and the run
 continues.
 
 Every run works in a new check folder (under the system's temporary folder unless --out is
 given): databases, working folders of the CLIs, transcripts and results stay there. Each CLI
-is registered under the name agents-watercooler before its scenarios and unregistered after them;
-a CLI that already has that name registered is skipped, so that a user's registration is
-never replaced.
+except Kiro CLI is registered under the name agents-watercooler before its scenarios and
+unregistered after them; one that already has that name registered is skipped, so that a
+user's registration is never replaced. Kiro CLI uses an agent configuration in each working
+folder instead, and its registrations are neither checked nor changed.
 """
 
 from __future__ import annotations

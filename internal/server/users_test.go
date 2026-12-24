@@ -41,8 +41,8 @@ func joinAs(t *testing.T, base, token string, args map[string]any) *mcp.ClientSe
 	return cs
 }
 
-// Two users: who lists the union of the scopes, each scope combination reaches the right
-// sessions, addresses carry the user when it differs, and replies use scope and reply_to.
+// Two users: who lists the union of the scopes, messages in scope user and scope repository reach
+// the right sessions, addresses carry the user when it differs, and replies use scope and reply_to.
 func TestTwoUsers(t *testing.T) {
 	base, sess := tokenServer(t, config.Default())
 	aliceToken, bobToken := newUser(t, sess, "alice"), newUser(t, sess, "bob")
@@ -116,7 +116,7 @@ func TestTwoUsers(t *testing.T) {
 		t.Errorf("repository direct: %+v", s)
 	}
 
-	// Another user's address without scope repository: an error that says to add it.
+	// Another user's address in scope user: an error that names the scopes that can reach it.
 	for _, scope := range []any{nil, "user"} {
 		args := map[string]any{"to": "bob/claude", "body": "x"}
 		if scope != nil {
@@ -177,7 +177,7 @@ func TestTwoUsers(t *testing.T) {
 	if in = testutil.Call[scopedInbox](t, b2, "chat_inbox", nil); len(in.Messages) != 0 {
 		t.Errorf("bob/grok received %+v", in)
 	}
-	// bob/grok cannot reach alice in either scope.
+	// bob/grok cannot reach alice in scope repository.
 	if msg := testutil.CallErr(t, b2, "chat_send", map[string]any{"to": "alice/claude", "scope": "repository", "body": "x"}); !strings.Contains(msg, "no session") {
 		t.Errorf("bob/grok to alice/claude: %s", msg)
 	}

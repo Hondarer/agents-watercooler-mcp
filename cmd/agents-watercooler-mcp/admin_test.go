@@ -21,7 +21,8 @@ import (
 	"github.com/hondarer/agents-watercooler-mcp/internal/testutil"
 )
 
-// session runs the session subcommand and returns its exit code, stdout and stderr.
+// session runs the session subcommand and returns its exit code, stdout (for list, untabled) and
+// stderr.
 func session(args ...string) (int, string, string) {
 	if len(args) > 0 && args[0] == "list" {
 		return listed(sessionRaw, args...)
@@ -275,7 +276,8 @@ func TestStartCleanupRepeats(t *testing.T) {
 	}
 }
 
-// memory runs the memory subcommand and returns its exit code, stdout and stderr.
+// memory runs the memory subcommand and returns its exit code, stdout (for list, untabled) and
+// stderr.
 func memory(args ...string) (int, string, string) {
 	if len(args) > 0 && args[0] == "list" {
 		return listed(memoryRaw, args...)

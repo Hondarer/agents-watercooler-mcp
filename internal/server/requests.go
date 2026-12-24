@@ -17,7 +17,7 @@ const requestHeader = "X-Agents-Watercooler-Request"
 // requestTracker numbers the HTTP requests to MCPPath, counted from 1 since the server
 // started, and keeps the context of each request while it is served.
 //
-// The stateless handler of the Go SDK (v1.9.0) does not tell a tool that the client closed the
+// The stateless handler of the Go SDK (v1.9.1) does not tell a tool that the client closed the
 // HTTP request under the protocol versions up to 2025-11-25 (it does under 2026-07-28, with
 // PropagateRequestCancellation). So the server detects it itself: track passes the number in
 // requestHeader, which the SDK hands to the tools with the request headers, and lookup finds

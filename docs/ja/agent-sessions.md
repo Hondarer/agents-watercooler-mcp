@@ -40,7 +40,7 @@ python scripts/watercooler_session.py copilot production --check
 WSL の Bash では同じ 6 種の名前を使えます。  
 `production` と `cross` ではゲートウェイの指定が必要です。  
 `local` では省略します。  
-`cross` を使う間だけ Windows の開発サーバーを WSL に開放し、終了時には一時規則と試験用のトークンを削除します。
+`cross` を使う間だけ Windows の開発サーバーを WSL に開放し、終了時には一時規則を削除し、試験用のトークンを失効させます。
 
 ```bash
 gateway=$(ip -4 route show default | awk 'NR==1 {print $3}')
@@ -53,7 +53,7 @@ python3 scripts/watercooler_session.py copilot cross --gateway "$gateway" --chec
 
 事前登録の代わりに、本人専用ファイルのトークン 1 行を `--token-file` で指定できます。  
 次の例は PowerShell です。  
-WSL では `python3` と `--gateway` を使います。  
+WSL では `python3` を使い、`production` と `cross` では `--gateway` も指定します。  
 送信前に接続先を必ず照合してください。  
 特に WSL のゲートウェイは再起動で変わることがあります。
 

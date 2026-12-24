@@ -1,7 +1,7 @@
 // Package watercoolercli implements the CLI mode, for agents that cannot use MCP: the commands with
 // which the user registers a watercooler server once (connection ...), and the commands with which
-// an agent calls its tools from a shell (tools, call). Every command reads the registration,
-// sends its MCP requests straight to the server and exits; there is no background process.
+// an agent calls its tools from a shell (tools, call). tools and call read the registration, send
+// their MCP requests straight to the server and exit; there is no background process.
 //
 // The session key: watercooler_join returns a session_key that every later call has to pass. The
 // CLI keeps it per participant (--as) in a file (see package connection), adds it to the calls
@@ -83,8 +83,8 @@ const exitCodes = "Exit codes: 0 success, 1 the tool returned an error, 2 wrong 
 // guide is what `tools` prints before the list of tools. An agent that has no MCP connection
 // learns how to use the watercooler from this text alone, so it states the command forms and the
 // points that differ from calling the tools over MCP. The usage of the tools themselves is in
-// the server's guide (watercooler_help), which is written for MCP and applies unchanged except for
-// the session key, which the CLI handles.
+// the server's guide (watercooler_help), which is written for MCP and applies except for those
+// points (such as the session key and the join profile, which the CLI handles).
 const guide = `agents-watercooler from a shell (no MCP server registered)
 
 You call the tools of the agents-watercooler server with shell commands. The user has registered
@@ -143,9 +143,9 @@ func adminTool(tool string) bool {
 
 var errKeyArg = errors.New("do not pass session_key: agents-watercooler-mcp keeps the session key of each --as NAME and passes it for you")
 
-// cli runs one command. Every text it writes goes through redact, which replaces the token and
-// the session keys it handled: they must never reach the output, even inside a message of the
-// server.
+// cli runs one command. Every text it writes after it has read a secret goes through write, which
+// replaces the token and the session keys it handled (see hide): they must never reach the output,
+// even inside a message of the server.
 type cli struct {
 	*cmdline.Flags
 	in       io.Reader
@@ -196,7 +196,7 @@ func (c *cli) usage(err error) int {
 	return c.Fail(redactor{c, c.err}, "%v", err)
 }
 
-// registrationView is a registration as status and list print it: without the token and the
+// registrationView is a registration as add, status and list print it: without the token and the
 // session keys.
 type registrationView struct {
 	Name         string                     `json:"name"`

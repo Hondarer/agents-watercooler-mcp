@@ -16,8 +16,7 @@ import (
 )
 
 // deniedAddress is the error a waiting chat_inbox returns when the source address leaves the
-// user's allow list. The design states the opening and leaves the rest of the sentence to the
-// implementation (see tools.errAddressDenied).
+// user's allow list (see tools.errAddressDenied).
 func deniedAddress(addr string) string {
 	return "your address is no longer allowed for this user: " + addr + ". " +
 		"Tell the user to ask the server administrator to allow this address (agents-watercooler-mcp user allow-from)."

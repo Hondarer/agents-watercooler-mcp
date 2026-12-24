@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-// The functions in this file serve the administration commands (session, memory, message, export), which open
-// the database file directly, possibly while a server uses it. They read in one transaction, so the
-// result is the database at one moment.
+// The functions in this file serve the administration commands session and export, which open the
+// database file directly, possibly while a server uses it. Each runs in one transaction, so what it
+// reads is the database at one moment.
 
 // ErrNoSessionToRemove is returned by CountSessionData and RemoveSession for a session that
 // does not exist.

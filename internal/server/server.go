@@ -111,7 +111,7 @@ func Handler(s *Server, sess Session) http.Handler {
 	//
 	// The handler is stateless: it keeps no state for each connection, issues no
 	// Mcp-Session-Id, and answers GET and DELETE with 405 Method Not Allowed. The Go SDK
-	// (v1.9.0) serves protocol 2026-07-28 only on such a handler; the protocol versions before
+	// (v1.9.1) serves protocol 2026-07-28 only on such a handler; the protocol versions before
 	// it (2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05) are served there too. Since there
 	// is no connection to bind a join to, a join is bound to the session key that watercooler_join
 	// returns (see tools/presence.go), and it ends after cfg.ConnectionIdle without calls.

@@ -76,7 +76,6 @@ func (t *table) Flush() error {
 	return err
 }
 
-// orDash returns s, or "-" when s is empty.
 func orDash(s string) string {
 	if s == "" {
 		return "-"

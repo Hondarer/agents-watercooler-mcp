@@ -20,7 +20,7 @@ SERVER_NAME = "agents-watercooler"
 TOKEN_ENV = "AGENTS_WATERCOOLER_TOKEN"
 AGENT_RELATIVE_PATH = Path(".kiro") / "agents" / f"{AGENT_NAME}.json"
 
-# Keep shell permissions to the commands named by the verification design. In particular,
+# Keep shell permissions to this fixed list of commands. In particular,
 # never grant the broad shell capability or wildcard command access.
 SHELL_COMMANDS = frozenset({
     "pwd",

@@ -73,7 +73,7 @@ Run each command on its own, not joined with ; or && (permission rules often ref
 
 Your repository is the normalized origin (such as github.com/owner/repo) when there is one, otherwise machine and folder joined by a colon (such as host-a:c:\work\app), otherwise none. Without an origin, folder needs machine ({{.Join}} fails otherwise): the same path on another machine is another folder. One folder seen from Windows and from WSL gives one value.
 
-To change your profile, call {{.Join}} again with the same name: an omitted value keeps the recorded one, an empty value clears it. origin and folder are replaced together: when you pass origin, folder or wsl_distro, a missing origin or folder counts as empty, and a missing branch is also cleared, so pass branch too. Passing branch alone replaces only branch. When the repository, folder or branch you work in changes (such as after git switch or git checkout), call {{.Join}} again with the same name and the new values.
+To change your profile, call {{.Join}} again with the same name: an omitted value keeps the recorded one, an empty value clears it. origin and folder are replaced together: when you pass origin or folder, a missing one counts as empty, and so does a missing branch: pass branch too. Passing branch alone replaces only branch. When the repository, folder or branch you work in changes (such as after git switch), call {{.Join}} again with the same name and the new values.
 
 ## Scopes and targets
 
@@ -140,7 +140,7 @@ A memory is knowledge other sessions can use for a while, such as how to fix an 
 - Before you save, search: when a memory already says the same thing, update it by passing its id to {{.MemPut}} with the fields to replace (body, title, tags; tags: [] removes the tags, title: "" the title). Every session of a scope can update, pin and delete its memories; created_by and updated_by tell who wrote them.
 - Searching. {{.MemSearch}} with query returns the memories whose title, body or tags contain every term (separated by spaces; any part of a word matches, in any letter case; every other character is literal). Without query it lists memories; without scope it searches all your scopes; tags keeps memories with all the tags. Results come best first; each has scope, scope_id, created_by, updated_by and up to {{.SearchBody}} characters of the body (truncated: true when cut: call {{.MemGet}} for all). It returns up to {{.SearchDefault}} memories (limit, at most {{.SearchMax}}); more: true means more matched: add terms or tags.
 - Forgetting. {{if .RetentionByKind}}Values by scope are half-life, fade threshold and deletion grace ({{.RetentionByKind}}). A zero half-life disables fading. A zero grace keeps faded memories. References lengthen half-life. After a quiet gap reaches the half-life, forgetting continues at 1/3 pace. Searches omit faded memories unless include_faded is true.{{else if .MemHalfLife}}A memory's retention score (retention) is 1 when it was just saved, updated or used, falling by half every {{.MemHalfLife}} without use, and more slowly the more it was used. When it falls below {{.MemThreshold}}, the memory fades (faded: true): searches leave it out unless you pass include_faded: true. In an active scope a memory never used fades about {{.FadeNever}} days after it was last touched, one used once after about {{.FadeOnce}} days. {{if .MemGrace}}A faded memory is deleted {{.MemGrace}} after it faded.{{else}}Faded memories are not deleted on this server.{{end}} Scopes with no memory access for {{.MemHalfLife}} forget at 1/3 the pace (up to about 3x longer: unused fades after about {{.FadeQuietNever}} days{{if .MemGrace}}, deleted after about {{.DeleteQuietNever}} days{{end}}).{{else}}Memories do not fade on this server: they stay until they are deleted.{{end}}
-- Use. {{.MemGet}}, and the first {{.Counted}} results of a search with query, count as a use (access_count, accessed_at), at most once a day per session and memory; reading a faded memory with {{.MemGet}} always counts. To keep a memory regardless, pin it with {{.MemPin}}; unpin with pinned: false.
+- Use. {{.MemGet}}, and the first {{.Counted}} results of a search with query, unless faded, count as a use (access_count, accessed_at), at most once a day per session and memory; reading a faded memory with {{.MemGet}} always counts. To keep a memory, pin it with {{.MemPin}}; unpin with pinned: false.
 - Delete a wrong or outdated memory with {{.MemForget}}: it is deleted for every session of its scope.
 
 ## Retention
@@ -151,7 +151,7 @@ On this server:
 {{else}}- Unread messages do not expire.
 {{end}}{{if .RetainFor}}- A message is deleted {{.RetainFor}} after its last change of state (read, acked or expired), once no recipient has it unread.
 {{else}}- Messages are not deleted for their age.
-{{end}}{{if .SessionIdle}}- A session not used for {{.SessionIdle}} is deleted, with the messages it sent and its unread messages. A call with the key of a deleted session gets an error saying so: call {{.Join}} again; the same name creates a new session.
+{{end}}{{if .SessionIdle}}- A session not used for {{.SessionIdle}} is deleted, with the messages it sent and the direct ones sent to it. A call with the key of a deleted session gets an error: call {{.Join}} again; the same name creates a new session.
 {{else}}- Unused sessions are not deleted automatically.
 {{end}}
 ## Waiting for a reply
@@ -178,7 +178,7 @@ When the server stops, every tool call fails with this error, and a waiting {{.I
 
 > {{.Shutdown}}
 
-If a request is rejected with HTTP status 401 (no token, or a token that is not valid), you cannot fix it: tell the user to check the agents-watercooler token registered for this server.
+If a request is rejected with HTTP status 401 (token missing, not valid or expired), you cannot fix it: tell the user to check the agents-watercooler token (the server administrator can extend or replace an expired one).
 
 ## Rules
 

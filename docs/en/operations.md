@@ -77,7 +77,7 @@ Table: Verified scope
 | Item | Status | Method and environment |
 |---|---|---|
 | Deduplication of backups, protection on failure, retention, and stopping and recovery on upgrade failure | Verified | Automated test (operational tests). Temporary environment on Windows 11 x64, Go 1.27.4, schema 11 |
-| Backup of a running server and reads from a copy | Verified | Real machine. `rc-b8f65cf2b8ae` |
+| Backup of a running server and reads from a copy | Verified | Real machine. Windows 11 x64. Server `rc-b8f65cf2b8ae` |
 | The entire procedure as written, and real logon | Unverified | |
 | Automatic backup the next day and after resume, and rolling back live data | Unverified | |
 | macOS | - | The setup uses Windows Task Scheduler |

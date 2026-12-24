@@ -3,9 +3,9 @@
 # and the number of waiting calls), then MCP initialize and tools/list over Streamable HTTP,
 # including the profile arguments of watercooler_join, the scope argument of chat_send, the
 # session_key argument of the tools (the server keeps no connection: no Mcp-Session-Id), and the
-# outputs of scopes and addresses (scopes, address, scope_id, reply_to, from_user). It checks
-# that all fifteen tools are listed, including chat_ack, chat_status, chat_history, chat_room and
-# the five memory tools.
+# outputs of scopes and addresses (scopes, address, scope_id, reply_to, from_user, skipped). It
+# checks that every tool except the four admin_user_* tools is listed, including chat_ack,
+# chat_status, chat_history, chat_room and the five memory tools.
 #
 # usage: probe.sh [BASE_URL]      (default: http://127.0.0.1:7788)
 # The token of a user, when the server requires one or to probe as that user, is read from the
@@ -37,7 +37,8 @@ case $health in
 *'"state":"stopping"'*) ng "the server is stopping: $health" ;;
 *) ng "unexpected health response: $health" ;;
 esac
-# This version of the scripts expects schema version 3 or later (users, scopes with ids).
+# Require at least schema version 3 (users, scopes with ids). The tools/list checks below also need
+# the tools of later versions (memories, chat_room).
 schema=$(printf '%s' "$health" | sed -n 's/.*"schema_version":\([0-9][0-9]*\).*/\1/p')
 [ -n "$schema" ] && [ "$schema" -ge 3 ] || ng "schema version 3 or later expected (an older server?): $health"
 case $health in

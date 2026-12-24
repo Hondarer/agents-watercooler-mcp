@@ -74,8 +74,8 @@ func (f *expiryFlag) Set(s string) error {
 	if err != nil {
 		return err
 	}
-	// The expiry is stored in milliseconds: a shorter duration would make a token that is
-	// expired when it is issued.
+	// The expiry is stored in milliseconds, so a duration below 1ms could make a token that is
+	// expired when it is issued. The minimum of 1s rules that out.
 	if d < time.Second {
 		return fmt.Errorf("invalid duration %q: must be at least 1s", s)
 	}
@@ -110,8 +110,9 @@ func expiryGuidance(stderr io.Writer, name string, expiresAt time.Time) {
 	fmt.Fprintf(stderr, "The token of user %s expires at %s.\n", name, formatExpiry(expiresAt))
 }
 
-// runUser runs one command of the user subcommand and returns the exit code. Tokens are written to
-// stdout only, everything else to stderr.
+// runUser runs one command of the user subcommand and returns the exit code. add and rotate write
+// only the token to stdout, and the guidance to stderr. The other commands write their result to
+// stdout. Errors go to stderr.
 func runUser(ctx context.Context, cmd string, flags *cmdline.Flags, args []string, stdout, stderr io.Writer) int {
 	db := flags.String("db", config.Default().DBPath, "SQLite database file")
 	var yes *bool
