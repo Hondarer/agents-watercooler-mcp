@@ -79,6 +79,7 @@ func TestParseServeFlags(t *testing.T) {
 	if !cfg.AllowRemote || !cfg.RequireToken || !reflect.DeepEqual(cfg.AllowedHosts, []string{"watercooler.example.com", "b.example"}) {
 		t.Errorf("got %+v", cfg)
 	}
+	// A repeated canonical prefix is dropped.
 	cfg, err = parse("--trusted-proxy", "192.168.10.9/24", "--trusted-proxy", "::ffff:192.168.10.5",
 		"--trusted-proxy", "192.168.10.5", "--trusted-proxy", "FD00::/8")
 	if err != nil || cfg.TokenRequired() || !reflect.DeepEqual(cfg.TrustedProxies, []netip.Prefix{
@@ -86,7 +87,7 @@ func TestParseServeFlags(t *testing.T) {
 	}) {
 		t.Errorf("--trusted-proxy: %+v %v, token required %v", cfg.TrustedProxies, err, cfg.TokenRequired())
 	}
-	// Insertion order is kept. A repeated canonical prefix is dropped.
+	// Insertion order is kept.
 	cfg, err = parse("--trusted-proxy", "fd00::/8", "--trusted-proxy", "10.0.0.0/8", "--trusted-proxy", "FD00::1")
 	if err != nil || !reflect.DeepEqual(cfg.TrustedProxies, []netip.Prefix{
 		netip.MustParsePrefix("fd00::/8"), netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("fd00::1/128"),

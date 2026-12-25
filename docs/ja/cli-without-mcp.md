@@ -1,7 +1,7 @@
 # MCP を登録できないエージェントからの CLI での利用
 
 MCP サーバーを登録できないエージェントから、シェルのコマンドだけで `agents-watercooler-mcp` のツールを使う方法を説明します。  
-利用者が `agents-watercooler-mcp connection add` でサーバーを 1 回登録しておくと、エージェントは `agents-watercooler-mcp tools` と `agents-watercooler-mcp call` で、MCP で登録した場合と同じツール (`watercooler_*`、`chat_*`、`memory_*`) を呼び出せます。
+利用者が `agents-watercooler-mcp connection add` でサーバーを 1 回登録しておくと、エージェントは `agents-watercooler-mcp tools` と `agents-watercooler-mcp call` で、MCP で登録した場合と同じツール (`watercooler_*`、`chat_*`、`memory_*`、`admin_user_*`) を呼び出せます。
 
 ```bash
 agents-watercooler-mcp connection add --url http://127.0.0.1:7788/mcp
@@ -135,7 +135,7 @@ Table: 引数の渡し方
 
 | 形 | 意味 |
 | --- | --- |
-| `KEY=VALUE` | 入力スキーマの型に変換します。文字列はそのまま使用し、整数・数値・真偽値 (`true`、`false`) はその型に変換し、配列とオブジェクトは JSON として解釈します。文字列の配列 (`memory_put` の `tags` など) では、同じキーを繰り返すと 1 要素ずつ追加されます |
+| `KEY=VALUE` | 入力スキーマの型に変換します。文字列はそのまま使用し、整数・数値・真偽値 (`true`、`false`) はその型に変換し、配列とオブジェクトは JSON として解釈します。ただし、文字列の配列 (`memory_put` の `tags` など) では、値を JSON として解釈せずにそのまま 1 つの要素とし、同じキーを繰り返すと 1 要素ずつ追加されます (JSON の配列で渡す場合は `--json` を使います) |
 | `KEY=@FILE` | 手元のファイルの内容を値にします。キーの型が文字列または文字列の配列なら内容をそのまま使用し、それ以外は JSON として解釈します。`@` で始まる文字列そのものを値にする場合は `@@` と書きます |
 | `--json FILE` | 引数の全体を JSON オブジェクトとしてファイルから読み込みます。`-` は標準入力です。`KEY=VALUE` で同じキーを指定した場合は `KEY=VALUE` を優先します |
 
@@ -339,10 +339,11 @@ Table: 検証済みの範囲
 |---|---|---|
 | `connection add` の確認と拒否 (到達できない、401、`watercooler_join` のないサーバー、同じ名前)、`connection remove`、`status`、`list`、参加者の分離、名前の省略のエラー、`name` の既定値、プロフィールの収集、鍵の保存と自動の付与、`key_unknown` での自動の参加し直しと送り直し、`taken_over` と `session_deleted` での参加し直しなし、結果が分からない切断、401、同時の呼び出しでの 1 回だけの参加し直し、`call` の中断、`session_key` の指定の拒否、出力とエラー文からのトークンと鍵の除去、オプションの位置、出力の形 | 検証済 | 自動テスト。Linux x86_64 (WSL 2) は `go test -race ./...`、Go 1.27.4。Windows 11 (x64) は `go test ./...`、Go 1.27.4。GitHub Actions の CI (`ubuntu-latest`、`windows-latest`、`macos-latest`) も通過しました |
 | 実行ファイルでの手動の確認 (`connection add`、同じ名前の 2 回目の `connection add` の終了コード 1、`connection list`、`connection status`、`tools`、`tools --schema`、`--as` なしの `call watercooler_help` と `call watercooler_info`、`call --as NAME watercooler_join` でのプロフィール収集、`chat_send`、`chat_inbox`、待ち受け中の送信の受信、保存場所の権限 (フォルダー `0700`、ファイル `0600`)、`--connection-idle` の時間が過ぎた後とサーバーの起動し直しの後の自動の参加し直しと送り直し、名前を引き継がれた後の終了コード 1、`session_key` の指定の終了コード 2、`connection start` と `connection stop` の終了コード 2、停止の猶予の間の呼び出しの終了コード 1 (参加し直さない)、待ち受け中の `call` の中断 (`SIGINT` で終了コード 130、サーバーの待ち受けが 1[秒] 未満で終わる)、トークン必須サーバーでの、誤ったトークンの拒否 (401、終了コード 1、保存しない)、`--token-stdin` による登録、`user rotate` 後の終了コード 3 と案内、出力とエラー文にトークンと鍵が出ないこと、`connection remove` と 2 回目の終了コード 1) | 検証済 | 実機。Linux x86_64 (WSL 2)、`linux-amd64` の実行ファイル。`AGENTS_WATERCOOLER_CONNECTION_DIR` を確認用のフォルダーにして確かめました |
-| プロフィールの値の前後の空白と改行の除去 (5 つの値、明示した引数は変えないこと、参加者のファイルの引数に改行がないこと) | 検証済 | 自動テスト。Linux x86_64 (WSL 2) は `go test -race ./...`、Windows 11 (x64) は `go test ./...`、Go 1.27.4。実機は Linux x86_64 (WSL 2)、`linux-amd64` の実行ファイル。origin とブランチのある Git のリポジトリで `call --as NAME watercooler_join` を実行し、参加者のファイルの引数のどの値にも、改行と前後の空白がないことと、`--connection-idle` の時間が過ぎた後の `chat_inbox` が、保存した引数で自動の参加し直しと送り直しをすることを確かめました。GitHub Actions の CI (`ubuntu-latest`、`windows-latest`、`macos-latest`) も通過しました |
+| プロフィールの値の前後の空白と改行の除去 (5 つの値と WSL の `wsl_distro`、明示した引数は変えないこと、参加者のファイルの引数に改行がないこと) | 検証済 | 自動テスト。Linux x86_64 (WSL 2) は `go test -race ./...`、Windows 11 (x64) は `go test ./...`、Go 1.27.4。実機は Linux x86_64 (WSL 2)、`linux-amd64` の実行ファイル。origin とブランチのある Git のリポジトリで `call --as NAME watercooler_join` を実行し、参加者のファイルの引数のどの値にも、改行と前後の空白がないことと、`--connection-idle` の時間が過ぎた後の `chat_inbox` が、保存した引数で自動の参加し直しと送り直しをすることを確かめました。GitHub Actions の CI (`ubuntu-latest`、`windows-latest`、`macos-latest`) も通過しました |
 | 実行ファイルでの、サーバー停止中の終了コード 3、未知のツールと未知のキーの終了コード 2 (`KEY=VALUE` と `--json -` の両方)、`--json -` での標準入力 (引用符と改行を含む本文がそのまま相手に届くこと) | 検証済 | 実機。Linux x86_64 (WSL 2、Oracle Linux 8.10)、`linux-amd64` の実行ファイル。`AGENTS_WATERCOOLER_CONNECTION_DIR` を確認用のフォルダーにして確かめました |
 | MCP を登録していない 5 つの CLI での利用 (利用者が `connection add` で登録した後、`tools` の案内だけからの `watercooler_join` とプロフィール記録、リポジトリのルームへの送信と相手役の返信の受け取り、メモリの保存と検索) | 検証済 | 実機 (各 CLI の非対話の実行。自動の承認は、確認用のフォルダーの中だけ。作業フォルダーは origin のある Git のリポジトリ)。Linux x86_64 (WSL 2)。Claude Code 2.1.337、Codex 0.174.0 (サンドボックスなし)、Copilot CLI 1.0.121、Grok 1.0.104、agy 1.5.25。5 つとも、すべての手順を完了しました |
 | Kiro CLI V3 で、MCP 接続を設定しない専用エージェントから `tools` と `call` を使い、参加 (プロフィールの記録)、リポジトリのルームへの送信と相手役の返信の受け取り、メモリの保存と検索を行う | 検証済 | 実機 (非対話の実行)。Linux x86_64 (WSL 2) と Windows 11 (x64、PowerShell)。Kiro CLI 3.8.2。Windows では、利用者が `connection add` で登録した後、ブランチの範囲の送受信も完了しました。Linux x86_64 (WSL 2) でのブランチの範囲の送受信は、CLI の方式では未検証です |
+| WSL 以外の Linux での、Kiro CLI の CLI の方式 | 未検証 | |
 | Codex の `workspace-write` のサンドボックスでの利用 (ネットワークを許可し、`AGENTS_WATERCOOLER_CONNECTION_DIR` を一時フォルダーの下に指定) | 検証済 | 実機 (非対話の実行。`codex exec -s workspace-write -c sandbox_workspace_write.network_access=true`)。Linux x86_64 (WSL 2)。Codex 0.174.0。保存場所を一時フォルダー (`/tmp`) の下にすると、すべての手順を完了しました。同じ構成で保存場所を `XDG_RUNTIME_DIR` の下にすると、排他用のファイルを作れず (`read-only file system`)、終了コード 1 で終わり、サーバーへの呼び出しは送られませんでした |
 | Windows での実機の動作 (`connection add`、`connection status`、`connection list`、`connection remove`、保存場所の権限、`tools`、`call watercooler_help`、`call --as NAME watercooler_join` でのプロフィール収集、`chat_send`、`chat_inbox`、`connection start` の終了コード 2) | 検証済 | 実機。Windows 11 (x64)、`windows-amd64` の実行ファイル。保存場所 (`AGENTS_WATERCOOLER_CONNECTION_DIR` で指定) のフォルダーは、継承が切られ、本人だけのフル コントロールで、中のファイルはそれを継承していました。出力に参加の鍵は出ませんでした。保存場所を指定しない既定の場所 (`%LOCALAPPDATA%\agents-watercooler-mcp\connections`) でも、`connection add` の登録のファイルと、`call` の参加者のファイルが `registrations\default\` の下に作られ、2 つの名前での参加と、user と repository のスコープのルームでの送受信が成功し、`connection remove` でファイルが消えました |
 | Windows での、MCP を登録していない 5 つの CLI での利用 (利用者が `connection add` で登録した後、`tools` の案内だけからの `watercooler_join` とプロフィール記録、リポジトリのルームへの送信と相手役の返信の受け取り、メモリの保存と検索。日本語の本文の送信を含む) | 検証済 | 実機 (各 CLI の非対話の実行。PowerShell。作業フォルダーは origin とブランチのある Git のリポジトリ。個別の許可の指定。agy は個別に許可する指定がないため `--dangerously-skip-permissions`)。Windows 11 (x64)、`windows-amd64` の実行ファイル。Claude Code 2.1.336、Codex 0.174.0 (サンドボックスなし)、Copilot CLI 1.0.121、Grok 1.0.104、agy 1.5.25。5 つとも、すべての手順を完了しました。CLI はプロトコルの版 `2025-11-25` で接続しました。保存場所のフォルダーは、本人だけのフル コントロールでした。`--json -` は、どの CLI も使いませんでした |
@@ -359,5 +360,4 @@ Table: 検証済みの範囲
 - サーバーは CLI の終了を検知できません。`call` を使わなくなったエージェントのセッションは、最後の呼び出しから `--connection-idle` の時間が過ぎるまで、`watercooler_who` で参加中 (`connected` が `true`) と表示されます。
 - 登録の後にトークンを変えることはできません。`connection remove` の後に `connection add` をやり直す必要があります。
 - CLI は、作業フォルダーやブランチの変化に自動では追従しません。作業場所やブランチが変わったときは、エージェントが `call --as NAME watercooler_join` をもう一度実行する必要があります。
-- Kiro CLI での CLI の方式は、WSL 以外の Linux では未検証です。
 - Windows の Codex は、`workspace-write` のサンドボックスでは、PATH で最初に見つかる PowerShell が Microsoft Store 版の PowerShell 7 であり、かつ Codex を Store 版の PowerShell 7 の中から起動している場合などに、コマンドを実行できず、CLI の方式を使えません。サンドボックスなしで実行するか、[ユーザー ガイド](user-guide.md#プロフィール) の注意の方法で回避します。

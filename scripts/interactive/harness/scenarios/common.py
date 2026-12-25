@@ -177,8 +177,9 @@ def joins_of(server: Server, since: float = 0) -> set[int]:
 def diagnostics(server: Server) -> dict[str, Any]:
     """What the diagnostics say, for the report: the clients that sent their name, the tools
     called in each join (by join number), and the tools called without a live join (watercooler_help,
-    watercooler_info, and calls whose session_key was missing or not valid). The server keeps no
-    connection, so a join, not a connection, ties the calls of one session together."""
+    watercooler_info, admin_user_*, a watercooler_join that failed, and calls whose session_key was
+    missing or not valid). The server keeps no connection, so a join, not a connection, ties the
+    calls of one session together."""
     clients: list[str] = []
     joins: dict[int, list[str]] = {}
     without: list[str] = []

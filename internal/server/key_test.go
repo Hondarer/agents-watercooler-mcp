@@ -50,7 +50,8 @@ func withKey(args map[string]any, key string) map[string]any {
 }
 
 // watercooler_join returns a key of at least 128 bits, a new one on every call; the tools that act
-// as a session take it as an optional argument, and watercooler_help and watercooler_info take none.
+// as a session take it as an optional argument, and watercooler_help, watercooler_info and the
+// admin_user tools take none.
 func TestSessionKeyIssuedAndInSchemas(t *testing.T) {
 	s, _ := newServer(t)
 	cs := testutil.Connect(t, s.MCP, nil)

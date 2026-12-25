@@ -334,9 +334,9 @@ func Repository(origin, machine, folder string) (string, error) {
 // leading and trailing ASCII space and tab are removed. An empty result means no branch (for
 // example detached HEAD, where that command prints nothing, or a non-Git folder).
 //
-// Only ASCII space (U+0020) and tab are trimmed, and only an ASCII space is rejected inside
-// the name. Unicode whitespace, such as U+3000, stays part of the name: Git allows it in a
-// branch name.
+// Only ASCII space (U+0020) and tab are trimmed. Inside the name, an ASCII space and whitespace
+// that is a control character, such as a tab, are rejected. Other Unicode whitespace, such as
+// U+3000, stays part of the name: Git allows it in a branch name.
 //
 // The exact name HEAD, before lowercasing, is rejected. head and Head are accepted and become
 // head. The name is then lowercased. A name longer than MaxBranchLen characters is rejected,
@@ -375,8 +375,8 @@ func branchLine(s string) string {
 }
 
 // isInvalidBranchRune reports whether r cannot occur in a branch name. An ASCII space and a
-// control character are rejected. Unicode whitespace is kept, because Git allows it in a
-// branch name.
+// control character (such as a tab) are rejected. Other Unicode whitespace is kept, because Git
+// allows it in a branch name.
 func isInvalidBranchRune(r rune) bool {
 	if r == ' ' || unicode.IsControl(r) {
 		return true

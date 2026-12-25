@@ -80,7 +80,8 @@ func tokenRequiredConfigs() map[string]config.Config {
 	return map[string]config.Config{"--listen non-loopback": remote, "--allowed-host": proxied, "--require-token": required}
 }
 
-// Every row of the per-request decision, with and without a required token.
+// The per-request decision for a valid, a missing and an invalid token, with and without a required
+// token. TestExpiredToken and TestSourceRestriction cover expired tokens and allow lists.
 func TestAuthenticationDecision(t *testing.T) {
 	configs := tokenRequiredConfigs()
 	configs["default (loopback, no token required)"] = config.Default()

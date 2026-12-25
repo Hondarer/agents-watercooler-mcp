@@ -79,10 +79,12 @@ if ($LASTEXITCODE) { throw 'Check users' }
 ```powershell
 $gw = Read-Host 'Windows gateway IPv4'
 $src = Read-Host 'WSL source IPv4'
-$nic = (Get-NetIPAddress -IPAddress $gw -AddressFamily IPv4).InterfaceAlias
-$nic
-New-NetFirewallRule -Name WatercoolerProductionWSL -DisplayName WatercoolerProductionWSL -Direction Inbound -Action Allow -Protocol TCP -LocalPort 18780 -LocalAddress $gw -RemoteAddress $src -InterfaceAlias $nic
+(Get-NetIPAddress -IPAddress $gw -AddressFamily IPv4).InterfaceAlias
+New-NetFirewallRule -Name WatercoolerProductionWSL -DisplayName WatercoolerProductionWSL -Direction Inbound -Action Allow -Protocol TCP -LocalPort 18780 -LocalAddress $gw -RemoteAddress $src
 ```
+
+規則にインターフェイスは指定しません。  
+WSL のアダプターは PC の再起動で作り直され、指定した規則が働かなくなるためです。
 
 別の通常権限の PowerShell で起動します。  
 停止は Ctrl+C です。

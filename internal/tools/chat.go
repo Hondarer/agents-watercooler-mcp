@@ -278,7 +278,7 @@ func (d *Deps) chatInbox(ctx context.Context, req *mcp.CallToolRequest, in Inbox
 				// longer holds the session. The messages stay unread.
 				return nil, inboxOutput(me, nil, waited()), nil
 			case err != nil:
-				return nil, InboxOutput{}, err // the session was taken over
+				return nil, InboxOutput{}, err // the session was taken over or deleted
 			}
 		case <-timer.C:
 			return nil, inboxOutput(me, nil, &wait), nil

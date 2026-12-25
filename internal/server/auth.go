@@ -21,8 +21,8 @@ import (
 	"github.com/hondarer/agents-watercooler-mcp/internal/tools"
 )
 
-// Bodies of the 401 responses. Each states the cause in one sentence, which an agent can pass on
-// to its user. They never quote the token.
+// Bodies of the 401 and 403 responses. Each states the cause in one sentence, which an agent can
+// pass on to its user. They never quote the token.
 const (
 	msgTokenMissing = "agents-watercooler-mcp requires a token: register this server in the agent with the header " +
 		"Authorization: Bearer <token>, using a token issued by agents-watercooler-mcp user add."
@@ -43,14 +43,14 @@ const tokenUseInterval = time.Minute
 // tokenUses records the last use of each user's token (store.RecordTokenUse) for the requests
 // authenticated with a token. Every request is a candidate, and an agent sends several in a
 // second while it works, so writing the database each time would add a write transaction to
-// most requests for a value shown in minutes at best (user list). Instead each user's write is
+// most requests for a value that may be a minute old (user list). Instead each user's write is
 // skipped until tokenUseInterval has passed since the previous one, remembered here in the
 // server process. The memory is lost when the server stops; the first request after a start
 // writes again. A failed write is logged, and the request goes on.
 type tokenUses struct {
 	st *store.Store
 	mu sync.Mutex
-	// last is the time of the last write for each user ID, by the store's clock.
+	// last is the time of the last write attempt for each user ID, by the store's clock.
 	last map[int64]time.Time
 }
 
@@ -58,8 +58,8 @@ func newTokenUses(st *store.Store) *tokenUses {
 	return &tokenUses{st: st, last: map[int64]time.Time{}}
 }
 
-// record writes the last use of the user's token, unless it was written for the user less than
-// tokenUseInterval ago.
+// record writes the last use of the user's token, unless a write was attempted for the user less
+// than tokenUseInterval ago.
 func (t *tokenUses) record(ctx context.Context, userID int64) {
 	now := t.st.Now()
 	t.mu.Lock()
@@ -115,8 +115,8 @@ type userKey struct{}
 type tokenHashKey struct{}
 
 // sourceKey is the context key of the address an allow list is checked against (see
-// requestSource). attachUser copies it into the token information, which is the only fact
-// a tool call receives about the HTTP request.
+// requestSource). attachUser copies it into the token information, because a tool call receives
+// that and the headers of the HTTP request, but not the request itself.
 type sourceKey struct{}
 
 // authenticate decides the user of each MCP request from its Authorization header, looking the
@@ -132,7 +132,8 @@ type sourceKey struct{}
 //     it extended or replaced. It never falls back to local either. The expiry is compared
 //     with the server's clock on every request, so it takes effect from the first request at
 //     or after the expiry, and an extension (user expiry) from the next request. A chat_inbox
-//     already waiting inside one request notices it at its check interval (see tools).
+//     already waiting inside one request notices it at its check interval or when it is woken
+//     (see tools).
 //   - a token of a user whose allow list does not contain the source address: 403, after the
 //     token has named the user. The user local is never restricted, and a user with no list
 //     may connect from anywhere. The rejection is one log line naming the user and the

@@ -237,7 +237,7 @@ func TestMigrateVersion1KeepsData(t *testing.T) {
 	before := dump()
 	s.Close()
 
-	// Opening migrates.
+	// Replay the historical chain (Open itself refuses a version below minSupportedSchemaVersion).
 	s = openHistorical(t, path, ms)
 	if v, _ := s.SchemaVersion(ctx); v != len(ms) {
 		t.Fatalf("schema version after migration = %d, want %d", v, len(ms))

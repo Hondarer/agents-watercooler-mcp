@@ -259,11 +259,13 @@ class Site:
     def supervise(self):
         with lock(self.state / "serve.lock"):
             self.verify()
-            if self.hold.exists() or self.stopfile.exists():
+            if self.paused():
                 return
             if not self.test:
                 check((self.state / "ready").exists(), "Network not configured")
             free(self.port)
+            # A record left by a power loss or restart names a process that is gone.
+            self.pid.unlink(missing_ok=True)
             addr = "127.0.0.1" if self.test else "0.0.0.0"
             with (self.log / "server.log").open("ab") as log:
                 child = sp.Popen(
@@ -287,7 +289,7 @@ class Site:
                     save(
                         self.pid, dict(pid=child.pid, exe=str(self.exe), port=self.port)
                     )
-                    while not self.stopfile.exists() and not self.hold.exists():
+                    while not self.paused():
                         check(child.poll() is None, "Abnormal server exit")
                         time.sleep(0.3)
                 finally:
@@ -314,13 +316,33 @@ class Site:
         check(not self.hold.exists(), "Maintenance in progress")
         self.stopfile.unlink(missing_ok=True)
         if not self.test:
-            ps("Start-ScheduledTask -TaskName 'Watercooler-Production'")
+            self.start_task()
         wait(self.port)
         for _ in range(50):
             if self.pid.exists():
                 break
             time.sleep(0.1)
         self.validate_live()
+
+    def start_task(self):
+        # The task ignores this request while its previous instance still runs.
+        ps("Start-ScheduledTask -TaskName 'Watercooler-Production'")
+
+    def paused(self):
+        return self.hold.exists() or self.stopfile.exists()
+
+    def healthy(self):
+        # Ask the server itself: its PID record survives a power loss or restart.
+        try:
+            return request(self.port) == 200
+        except (OSError, ValueError, http.client.HTTPException):
+            return False
+
+    def watch(self):
+        """Restart a server that should be running, and report that it was not."""
+        if not self.healthy():
+            self.start_task()
+            raise RuntimeError("Server was not running: start requested")
 
     def validate_live(self):
         pid = read(self.pid)
@@ -341,11 +363,13 @@ class Site:
     def status(self):
         m = self.verify()
         print(m["version"], self.db, "maintenance", self.hold.exists())
-        if self.pid.exists():
+        if self.healthy():
             self.validate_live()
             print("healthy", read(self.pid))
-        else:
+        elif self.paused():
             print("stopped")
+        else:
+            print("NOT RUNNING: see", self.log / "tasks.log")
         print(self.user("list"))
 
 
@@ -360,11 +384,8 @@ def main(args):
     if cmd == "nat" and rest not in ([], ["apply"]):
         raise RuntimeError("Use nat or nat apply")
     if cmd == "serve":
-        if not (s.hold.exists() or s.stopfile.exists()):
-            info = read(s.state / "network.json")
-            check(
-                it.firewall("Check", info, s.exe), "Check firewall rule before serving"
-            )
+        if not s.paused():
+            it.verify_network(s)
         return s.supervise()
     if cmd == "status":
         s.status()
@@ -414,8 +435,12 @@ def main(args):
         elif cmd == "stop":
             s.stop()
         elif cmd == "daily":
-            if not s.hold.exists() and not s.stopfile.exists() and s.pid.exists():
-                print(mt.snapshot(s))
+            if not s.paused():
+                # Neither a failed backup nor a stopped server hides the other's work.
+                try:
+                    print(mt.snapshot(s))
+                finally:
+                    s.watch()
         elif cmd == "update":
             mt.update(s, *rest)
         elif cmd == "restore":

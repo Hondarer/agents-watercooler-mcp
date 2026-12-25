@@ -44,8 +44,7 @@ def server_instructions(ctx: Context) -> None:
 
 
 def _snippet(ctx: Context, server, session: str) -> str:
-    # Taken from the text of the result: the structured result of watercooler_help carries the guide
-    # only on servers before the guide was taken out of it.
+    # Taken from the text of the result: watercooler_help returns no structured result.
     peer = Client(server.url).connect()
     try:
         help_text = peer.call_text("watercooler_help", {})

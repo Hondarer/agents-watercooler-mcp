@@ -13,7 +13,7 @@ func TestForgettingPaceFormula(t *testing.T) {
 	p := DefaultRetention() // 7d, 0.1, 30d
 	base := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 
-	// g(q) table from BL-043.
+	// g(q) of a quiet gap q: q up to 7 days, then 7 days + (q - 7 days) / 3.
 	for _, tc := range []struct {
 		qDays    float64
 		wantDays float64
@@ -67,7 +67,7 @@ func TestForgettingPaceFormula(t *testing.T) {
 		}
 	}
 
-	// Quiet fades/deletes helpers match BL-043 table.
+	// When a memory fades and is deleted in a quiet scope, by its number of references.
 	for _, tc := range []struct {
 		refs       int
 		fadeDays   float64

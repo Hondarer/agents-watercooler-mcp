@@ -5,7 +5,7 @@ This guide is for maintainers. Decide separately whether to share source, accept
 ## Pin the source
 
 - Review scope with `git status --short`, `git diff --cached --name-status`, `git diff --cached` and `git diff --cached --check`. Exclude personal settings, secrets, local operations records and unintended generated files. Run `go vet ./...` and `go test -count=1 ./...`.
-- Integrate authorized changes into main through the normal review process. Match the full commit ID locally and remotely. Check that [CI](../../.github/workflows/ci.yml) for that exact revision passed Linux, Windows and macOS tests, additional Linux checks and all builds. Stop on conflicts or unexpected differences. Preserve shared history.
+- Integrate authorized changes into main through the normal review process. Match the full commit ID locally and remotely. Check that [CI](../../.github/workflows/ci.yml) for that exact revision passed Linux, Windows and macOS tests, additional Linux and Windows checks and all builds. Stop on conflicts or unexpected differences. Preserve shared history.
 
 These examples use Bash, Git, Go, GNU Make and `sha256sum`. Use the newest stable Go, as the build of the final release does. Start at the repository root with `REV` set to the verified full commit ID. Use an independent worktree to avoid mixing development outputs into the build.
 
@@ -70,8 +70,8 @@ cd "$stage/release"
 sha256sum -c SHA256SUMS
 for f in agents-watercooler-mcp-*; do
     go version -m "$f"
-    gh attestation verify "$f" --repo hondarer/agents-watercooler-mcp \
-        --signer-workflow hondarer/agents-watercooler-mcp/.github/workflows/release.yml \
+    gh attestation verify "$f" --repo Hondarer/agents-watercooler-mcp \
+        --signer-workflow Hondarer/agents-watercooler-mcp/.github/workflows/release.yml \
         --source-digest "$REV"
 done
 ```
@@ -95,12 +95,12 @@ Table: Verified scope
 
 | Item | Status | Method and environment |
 |---|---|---|
-| Build information of all six executables, compared with the published assets | Verified | `v20261223.0.0`. Go 1.27.5 |
-| Running `version` of the amd64 executables and checks with a temporary DB | Verified | Real machine. `v20261223.0.0`. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) |
-| Build information of the amd64 release candidates for Windows and Linux and checks with a temporary DB | Verified | Real machine. `rc-ac2fa67de314`. Go 1.27.5 |
-| Attaching the assets and the build provenance by the workflow when a release is published | Verified | GitHub Actions. `v20261223.0.0`. All six executables checked with `gh attestation verify` |
+| Build information of all six executables, compared with the published assets | Verified | Manual comparison (SHA-256, size, build information). `v20261225.0.0`. Go 1.27.5. Windows 11 x64 |
+| Running `version` of the amd64 executables and checks with a temporary DB | Verified | Real machine. `v20261225.0.0`. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) |
+| Build information of the amd64 release candidates for Windows and Linux and checks with a temporary DB | Verified | Real machine. `rc-ed865f326053`. Go 1.27.5. Windows 11 x64 and Linux x86_64 (WSL 2) |
+| Attaching the assets and the build provenance by the workflow when a release is published | Verified | GitHub Actions. `v20261225.0.0`. All six executables checked with `gh attestation verify` and the conditions above |
 | The complete Bash sequence as written, and upgrading a live trial to a final release | Unverified | |
-| Windows and Linux arm64 hardware | Unverified | |
+| Windows and Linux arm64 hardware | - | Because no arm64 hardware is available, only cross-compilation is checked |
 | macOS hardware | - | Because no macOS hardware is available, covered only by desk check and automated tests (`macos-latest` in CI) |
 
 ## Limitations

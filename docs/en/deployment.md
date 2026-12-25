@@ -67,8 +67,8 @@ $wc = Join-Path $root 'ops/wc.ps1'
 ```
 
 - `--apply` places scripts, seed binary, companion CLI and non-secret `deployment.json` and `ops/site.json` under `$root` on Windows. The WSL companion CLI lives under `.local/share/agents-watercooler-mcp/clients/` in the home directory. `preflight` checks NAT, tasks, settings and inbound rules for conflicts.
-- On first use `install` creates a dedicated DB, per-OS users and secrets, Codex profiles and a WSL launcher. Keep secrets private. Existing managed databases are preserved. `nat` only compares. Verify the Windows WSL adapter and measured subnet before `nat apply`. Proceed only on a trusted network. Rule changes require elevation. HTTP listening on `0.0.0.0` is unencrypted.
-- `enable` registers logon and daily tasks, starts the server and checks authentication and initial backup. Use `status` to inspect PID, version and tasks. A five-minute interval checks for the daily backup. Use `stop` and `start` for maintenance.
+- On first use `install` creates a dedicated DB, per-OS users and secrets, Codex profiles and a WSL launcher. Keep secrets private. Existing managed databases are preserved. `nat` only compares. Verify the Windows WSL adapter and measured subnet before `nat apply`. Proceed only on a trusted network. Rule changes require elevation. The inbound rule is limited by the gateway address, source range, port and program. It names no adapter, because WSL gets a new adapter when the PC restarts. HTTP listening on `0.0.0.0` is unencrypted.
+- `enable` registers logon and daily tasks, starts the server and checks authentication and initial backup. Use `status` to inspect PID, version and tasks. The start at logon also starts WSL, and checks the network and the inbound rule before listening. The daily job checks today's backup and the response of the server every five minutes. If there is no response, it requests a start and that run ends with exit code 1. The reason is in `$root/production/logs/tasks.log`. Use `stop` and `start` for maintenance. A server stopped with `stop` does not start until you run `start`.
 
 ## Select an agent
 
@@ -99,13 +99,13 @@ python -B scripts/operations/deploy.py --repair --apply
 & $wc status
 ```
 
-`sync` uses the recorded network to synchronize the WSL launcher, managed profiles and WSL credential while preserving unrelated Codex preferences. Use `nat` and `nat apply` for network changes, then check both systems. A running supervisor retains its code until restarted.
+`sync` uses the recorded network to synchronize the WSL launcher, managed profiles and WSL credential while preserving unrelated Codex preferences. After a network change or an update of the scripts, run `nat`. If it shows `Firewall change required: True`, run `nat apply`, then check both systems. A running supervisor retains its code until restarted.
 
 Table: Conditions and effects of the operations
 
 | Operation | Conditions and effects |
 |---|---|
-| `daily` | Check today's backup while running. Reuse a verified set |
+| `daily` | Check today's backup and the response of the server. Reuse a verified set. Without a response, request a start and end with exit code 1. Do nothing after `stop` or during maintenance |
 | `rotate windows` / `rotate wsl` | Rotate one OS credential and restart affected clients |
 | `update <tag>` | Verify a specified Windows amd64 release and save a rollback pair. Companion binaries are separate |
 | `restore <name>` | Confirm a daily or rollback directory name to restore it. Later changes will be lost |
@@ -119,10 +119,12 @@ Table: Verified scope
 
 | Item | Status | Method and environment |
 |---|---|---|
-| Deployment, repair of missing files, change detection, rejection of legacy syntax, Codex messaging, backups and restore | Verified | Automated test. Temporary schema 11 databases. Windows 11 x64 (Python 3.14), Oracle Linux 8.10 x86_64 (WSL 2 NAT, Python 3.12) |
+| Deployment, repair of missing files, change detection, rejection of legacy syntax, Codex messaging, backups, restore, and detecting a stopped server and requesting its start | Verified | Automated test. Temporary schema 11 databases. Windows 11 x64 (Python 3.14), Oracle Linux 8.10 x86_64 (WSL 2 NAT, Python 3.12) |
 | Synchronization while the everyday server keeps running, and `production --check` for [six CLIs](agent-sessions.md) on both systems | Verified | Real machine. Same environment as the row above. Windows server `rc-b8f65cf2b8ae` |
-| Full installation on a new PC, actual logon, a real NAT change | Unverified | |
-| Upgrading to a published release, restoring or erasing live data | Unverified | |
+| Upgrading to a published release | Verified | Real machine. Same environment as the row above. Upgraded a stopped server from `v20261213.0.0` to `v20261223.0.0`, and a running server with no joined session from `v20261223.0.0` to `v20261225.0.0` |
+| Connections from both systems through an inbound rule that names no adapter, and detecting and starting a killed server | Verified | Real machine. Same environment as the row above. Windows server `v20261223.0.0`. Killed the supervisor and the server, and ran `daily` with the PID record left behind |
+| Full installation on a new PC, automatic start after a restart of the PC and logon, a real NAT change | Unverified | |
+| Upgrading a server with joined sessions, restoring or erasing live data | Unverified | |
 | macOS | - | The deployment is specific to Windows |
 
 ## Limitations

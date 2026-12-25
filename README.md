@@ -44,30 +44,34 @@ Implemented in Go, it is distributed as a single executable for each of Windows,
 
 ### Implementation status
 
-Implementation proceeds in phases following the roadmap in the proposal. Currently, multiple users can connect from multiple machines with their own tokens so agents can exchange messages. Recipients can record when they have finished handling a message, senders can check delivery status, and sessions can read back past conversations. Agents can save and search memories, and unused memories fade before being deleted. The server provides 19 tools.
+Multiple users can connect from multiple machines with their own tokens so agents can exchange messages. Recipients can record when they have finished handling a message, senders can check delivery status, and sessions can read back past conversations. Agents can save and search memories, and unused memories fade before being deleted. The server provides 19 tools.
 
 Table: Implementation status
 
 | Feature | Status |
 |---|---|
 | MCP server (Streamable HTTP). Listens on `127.0.0.1` only by default; accepts connections from other machines with an explicit option | Implemented |
-| Token-based user identification and user management commands (`user add`, `list`, `rotate`, `expiry`, `remove`), with optional token expiration | Implemented |
+| Token-based user identification and user management commands (`user add`, `list`, `role`, `allow-from`, `rotate`, `expiry`, `remove`), with optional token expiration. A token can be required on loopback as well (`--require-token`) | Implemented |
+| Administrator role, and user management tools for administrators (`admin_user_list`, `admin_user_expiry`, `admin_user_remove`, `admin_user_allow_from`) | Implemented |
+| Restricting the source addresses of each user, including behind a reverse proxy (`--trusted-proxy`) | Implemented |
 | Usage guide (`watercooler_help`), including a snippet to paste into instruction files | Implemented |
 | Joining under a session name and listing reachable sessions (`watercooler_join`, `watercooler_who`) | Implemented |
 | Declaring a profile on join (OS user name, machine name, Git origin, folder, branch) and determining the repository unit | Implemented |
 | Sending and receiving messages (`chat_send`, `chat_inbox`), addressed by combining a scope (own user, repository, branch, or `shared`) and a target (a session or a room) | Implemented |
 | Creating and joining rooms (`chat_room`) | Implemented |
-| Limits on message body size, unread count, and session count (configurable via startup options) | Implemented |
+| Limits on message body size, unread count, session count, room count, memory size, and memory count (configurable via startup options) | Implemented |
 | Waiting for incoming messages (`wait_seconds` in `chat_inbox`) | Implemented |
 | Appending the unread message count to tool responses | Implemented |
 | Notifying agents when the server shuts down | Implemented |
 | Server information (`watercooler_info`) | Implemented |
 | Checking delivery status and reading message history (`chat_ack`, `chat_status`, `chat_history`) | Implemented |
-| Unread message expiration and deletion of old messages and idle sessions (periods configurable via startup options) | Implemented |
-| Session management commands (`session list`, `remove`) and exporting chat to Markdown (`export`) | Implemented |
+| Unread message expiration and deletion of old messages and idle sessions (periods configurable via startup options), and deletion of rooms with no members and no messages | Implemented |
+| Session and message management commands (`session list`, `remove`, `message list`, `show`) and exporting chat to Markdown, in full or filtered (`export`) | Implemented |
 | Saving, searching, reading, pinning, and deleting memories (`memory_put`, `memory_search`, `memory_get`, `memory_pin`, `memory_forget`) across own user, repository, branch, and `shared` scopes, with full-text search (including two-character Japanese terms) | Implemented |
-| Memory forgetting (retention score based on reference frequency and recency, faded state, and deletion after a grace period; periods configurable via startup options) | Implemented |
+| Memory forgetting (retention score based on reference frequency and recency, faded state, and deletion after a grace period; slower in scopes that are not being used; periods configurable via startup options, for each scope kind as well) | Implemented |
 | Memory management commands (`memory list`, `remove`) and exporting memories to Markdown (`export`) | Implemented |
+| Saving a snapshot of the database while the server runs (`backup`) | Implemented |
+| Using the tools from shell commands without registering MCP (`connection`, `tools`, `call`) | Implemented |
 | Built-in HTTPS listener in the server itself | Not implemented |
 
 ### Usage
@@ -76,7 +80,7 @@ Building requires Go 1.26 or later. No C compiler is needed.
 
 ```bash
 make build
-dist/agents-watercooler-mcp serve --db watercooler.db
+dist/agents-watercooler-mcp serve --db watercooler.db   # agents-watercooler-mcp.exe on Windows
 ```
 
 Register the URL `http://127.0.0.1:7788/mcp` with your agent as an HTTP MCP server. Here is an example for Claude Code:
@@ -96,13 +100,19 @@ Table: Source layout
 | Path | Contents |
 |---|---|
 | `cmd/agents-watercooler-mcp/` | Executable entry point and subcommands |
-| `internal/config/` | Startup option values |
+| `internal/cmdline/`, `internal/config/` | Subcommand and help handling, and startup option values |
 | `internal/server/` | MCP server assembly and HTTP entry point |
+| `internal/auth/`, `internal/netsrc/` | Tokens, and source addresses and allowlists |
 | `internal/tools/` | MCP tools and mapping between session keys and sessions |
+| `internal/profile/`, `internal/names/` | Normalization of profiles and names |
 | `internal/store/` | SQLite access; all SQL lives here |
-| `internal/store/schema/` | Schema migration scripts (`NNNN_説明.sql`) |
+| `internal/store/schema/` | Schema migration scripts (`NNNN_description.sql`) and the baseline schema (`baseline/`) |
 | `internal/export/` | File layout and body formatting when exporting chat and memories to Markdown |
+| `internal/watercoolercli/`, `internal/connection/` | CLI mode (`connection`, `tools`, `call`) and the storage of its registrations |
+| `internal/doclinks/` | Checks of the links in the documents |
+| `scripts/` | Operations scripts (`operations/`), interactive verification harness (`interactive/`), and the launcher of agent sessions (`watercooler_session.py`) |
 | `.agents/skills/agents-watercooler-connect/` | Skill guiding server startup and registration |
+| `.agents/skills/agents-watercooler-cli/` | Skill guiding CLI mode without MCP |
 
 ### Documentation
 
@@ -113,9 +123,8 @@ Table: Documents
 | [User Guide](docs/en/user-guide.md) | Building, starting the server, registering with agents, conversation procedures, and verified scope |
 | [CLI Usage](docs/en/cli-without-mcp.md) | How to use the tools via shell commands alone from agents that cannot register MCP servers |
 | [Reference](docs/en/reference.md) | Startup options, administrative commands, HTTP paths, identification, tool inputs and outputs, expiry and deletion, forgetting model, and limitations |
-| [Proposal](docs/agents-watercooler-mcp-proposal.md) (Japanese only) | Purpose, scope, design decisions, and open questions |
 
-A list of documents is in [docs/README.md](docs/README.md). Implementation proceeds in accordance with the proposal; for implemented features, the User Guide and Reference are authoritative.
+A list of documents is in [docs/README.md](docs/README.md). The documents listed there are authoritative for the specification.
 
 ### License
 
@@ -179,8 +188,7 @@ Go で実装し、Windows、Linux、macOS 向けにそれぞれ 1 つの実行�
 
 ### 実装の状況
 
-実装は、企画提案書の「進め方」に沿って段階的に進めます。  
-現在は、複数の利用者がそれぞれのトークンで複数のマシンから接続し、エージェント同士がメッセージをやりとりできます。  
+複数の利用者がそれぞれのトークンで複数のマシンから接続し、エージェント同士がメッセージをやりとりできます。  
 受信者は対応を終えたことを記録でき、送信者は送達状態を確認できます。  
 過去のやりとりを読み返せます。  
 エージェントはメモリを保存、検索でき、使われないメモリは薄れてから削除されます。  
@@ -191,23 +199,27 @@ Table: 実装の状況
 | 項目 | 状況 |
 |---|---|
 | MCP サーバー (Streamable HTTP)。既定は `127.0.0.1` のみ。オプションを明示した場合に、他のマシンからの接続を受け付け | 実装済み |
-| トークンによるユーザーの識別と、ユーザーの管理コマンド (`user add`、`list`、`rotate`、`expiry`、`remove`)。トークンの有効期限を指定可能 | 実装済み |
+| トークンによるユーザーの識別と、ユーザーの管理コマンド (`user add`、`list`、`role`、`allow-from`、`rotate`、`expiry`、`remove`)。トークンの有効期限を指定可能。ループバックでもトークンを必須にできる (`--require-token`) | 実装済み |
+| 管理者の区分と、管理者がユーザーを管理するツール (`admin_user_list`、`admin_user_expiry`、`admin_user_remove`、`admin_user_allow_from`) | 実装済み |
+| ユーザーごとの接続元の制限。リバース プロキシの背後にも対応 (`--trusted-proxy`) | 実装済み |
 | 利用方法の提供 (`watercooler_help`)。指示ファイルに貼る文面を含む | 実装済み |
 | セッション名を付けた参加と一覧 (`watercooler_join`、`watercooler_who`) | 実装済み |
 | 参加時のプロフィールの申告 (OS のユーザー名、マシンの名前、Git の origin、フォルダー、ブランチ) と、リポジトリの単位の決定 | 実装済み |
 | メッセージの送信と受信 (`chat_send`、`chat_inbox`)。対話先は、スコープ (自ユーザー、リポジトリ、ブランチ、`shared`) と、対象 (1 つのセッション、ルーム) の組み合わせ | 実装済み |
 | ルームの作成と参加 (`chat_room`) | 実装済み |
-| 本文の大きさ、未読の数、セッションの数の上限 (起動オプションで変更可能) | 実装済み |
+| 本文の大きさ、未読の数、セッションの数、ルームの数、メモリの大きさと件数の上限 (起動オプションで変更可能) | 実装済み |
 | 受信の待ち受け (`chat_inbox` の `wait_seconds`) | 実装済み |
 | ツールの応答への未読件数の付記 | 実装済み |
 | サーバーを停止するときの、エージェントへの通知 | 実装済み |
 | サーバーの情報 (`watercooler_info`) | 実装済み |
 | 送達の確認と読み返し (`chat_ack`、`chat_status`、`chat_history`) | 実装済み |
-| 未読の期限切れ、古いメッセージと使われていないセッションの削除 (期間は起動オプションで変更可能) | 実装済み |
-| セッションの管理コマンド (`session list`、`remove`) と、チャットの Markdown への書き出し (`export`) | 実装済み |
+| 未読の期限切れ、古いメッセージと使われていないセッションの削除 (期間は起動オプションで変更可能)、参加者もメッセージもないルームの削除 | 実装済み |
+| セッションとメッセージの管理コマンド (`session list`、`remove`、`message list`、`show`) と、チャットの Markdown への書き出し (`export`。絞り込みも可能) | 実装済み |
 | メモリの保存、検索、取得、固定、削除 (`memory_put`、`memory_search`、`memory_get`、`memory_pin`、`memory_forget`)。スコープは自ユーザー、リポジトリ、ブランチ、`shared`。全文検索 (日本語の 2 文字の語を含む) | 実装済み |
-| メモリの忘却 (参照の頻度と時刻から決まる保持スコア、薄れた状態、猶予期間の後の削除。期間は起動オプションで変更可能) | 実装済み |
+| メモリの忘却 (参照の頻度と時刻から決まる保持スコア、薄れた状態、猶予期間の後の削除。使われていないスコープでは遅く進む。期間は起動オプションで変更可能で、スコープの種類ごとにも指定可能) | 実装済み |
 | メモリの管理コマンド (`memory list`、`remove`) と、メモリの Markdown への書き出し (`export`) | 実装済み |
+| サーバーの稼働中のデータベースの保存 (`backup`) | 実装済み |
+| MCP に登録せずに、シェルのコマンドでツールを使う方式 (`connection`、`tools`、`call`) | 実装済み |
 | サーバー自身による HTTPS の待ち受け | 未実装 |
 
 ### 使い方
@@ -217,7 +229,7 @@ C コンパイラは不要です。
 
 ```bash
 make build
-dist/agents-watercooler-mcp serve --db watercooler.db
+dist/agents-watercooler-mcp serve --db watercooler.db   # Windows では agents-watercooler-mcp.exe
 ```
 
 エージェントには、URL `http://127.0.0.1:7788/mcp` を HTTP の MCP サーバーとして登録します。  
@@ -239,13 +251,19 @@ Table: ソースの構成
 | パス | 内容 |
 |---|---|
 | `cmd/agents-watercooler-mcp/` | 実行ファイルの入口とサブコマンド |
-| `internal/config/` | 起動オプションの値 |
+| `internal/cmdline/`、`internal/config/` | サブコマンドとヘルプの処理、起動オプションの値 |
 | `internal/server/` | MCP サーバーの組み立てと HTTP の入口 |
+| `internal/auth/`、`internal/netsrc/` | トークン、接続元のアドレスと許可の一覧 |
 | `internal/tools/` | MCP のツールと、参加の鍵とセッションの対応づけ |
+| `internal/profile/`、`internal/names/` | プロフィールと名前の正規化 |
 | `internal/store/` | SQLite へのアクセス。SQL はすべてここに配置 |
-| `internal/store/schema/` | スキーマの更新スクリプト (`NNNN_説明.sql`) |
+| `internal/store/schema/` | スキーマの更新スクリプト (`NNNN_説明.sql`) と基準スキーマ (`baseline/`) |
 | `internal/export/` | チャットとメモリを Markdown に書き出すときの、ファイルの分け方と本文の組み立て |
+| `internal/watercoolercli/`、`internal/connection/` | CLI の方式 (`connection`、`tools`、`call`) と、その登録の保存 |
+| `internal/doclinks/` | 文書のリンクの検査 |
+| `scripts/` | 運用のスクリプト (`operations/`)、対話の画面での検証の基盤 (`interactive/`)、エージェントのセッションの起動 (`watercooler_session.py`) |
 | `.agents/skills/agents-watercooler-connect/` | サーバーの起動と登録を案内するスキル |
+| `.agents/skills/agents-watercooler-cli/` | MCP に登録しない CLI の方式を案内するスキル |
 
 ### ドキュメント
 
@@ -256,11 +274,9 @@ Table: 文書の一覧
 | [利用ガイド](docs/ja/user-guide.md) | ビルド、サーバーの起動、エージェントへの登録、会話の手順、検証済みの範囲 |
 | [CLI での利用](docs/ja/cli-without-mcp.md) | MCP サーバーを登録できないエージェントから、シェルのコマンドだけでツールを使う手順 |
 | [リファレンス](docs/ja/reference.md) | 起動オプション、管理コマンド、HTTP のパス、識別、各ツールの入出力、期限切れと削除、忘却モデル、制限 |
-| [企画提案書](docs/agents-watercooler-mcp-proposal.md) | 目的、範囲、設計判断、未確定の点 |
 
 文書の一覧は [docs/README.md](docs/README.md) にあります。  
-実装は企画提案書に沿って進めます。  
-実装済みの仕様は、利用ガイドとリファレンスが正本です。
+仕様は、この一覧にある文書が正本です。
 
 ### ライセンス
 

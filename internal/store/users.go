@@ -49,7 +49,7 @@ type UserData struct {
 	// user's sessions.
 	Deliveries int
 	// Memories are the memories of the user's own scope (user). Memories its sessions wrote in
-	// a repository scope belong to that scope and stay.
+	// a repository, branch or shared scope belong to that scope and stay.
 	Memories int
 }
 
@@ -388,10 +388,11 @@ func countUserData(ctx context.Context, tx *sql.Tx, name string) (UserData, erro
 }
 
 // RemoveUser deletes the user with its sessions, the messages they sent or that were addressed
-// to them, the delivery records of those, the memories of its user scope, and the activity row
-// of that user scope. It returns what it deleted. Connections of the user are rejected from
-// their next request, since the token no longer matches any user. Repository and branch
-// activity rows are shared and stay.
+// to them, the delivery records of those messages and of the messages to its sessions, the
+// memories of its user scope, and the activity row of that user scope. It returns what it
+// deleted. Connections of the user are rejected from their next request, since the token no
+// longer matches any user. The activity rows of the repository, branch and shared scopes belong
+// to several users and stay.
 func (s *Store) RemoveUser(ctx context.Context, name string) (UserData, error) {
 	normalized, err := NormalizeManagedUser(name)
 	if err != nil {
@@ -412,7 +413,8 @@ func (s *Store) RemoveUser(ctx context.Context, name string) (UserData, error) {
 			return err
 		}
 		// memory_scope_activity does not reference the user. Delete this user's own user-scope
-		// row in this transaction. Repository and branch rows are shared and stay.
+		// row in this transaction. The rows of the other scope kinds belong to several users and
+		// stay.
 		if _, err := tx.ExecContext(ctx,
 			"DELETE FROM memory_scope_activity WHERE scope = ? AND scope_id = ?",
 			ScopeUser, name); err != nil {

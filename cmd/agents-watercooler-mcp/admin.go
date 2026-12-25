@@ -345,8 +345,8 @@ func runMemory(ctx context.Context, cmd string, flags *cmdline.Flags, args []str
 	return exitOK
 }
 
-// memoryLabel names a memory in one line: its title, or the first line of its body, cut to 40
-// characters, with tabs replaced by spaces.
+// memoryLabel names a memory in one line: its title, or the first line of its body, with tabs
+// replaced by spaces. A label longer than 40 characters is cut to 40 and "..." is appended.
 func memoryLabel(m store.Memory) string {
 	s := m.Title
 	if s == "" {

@@ -20,7 +20,7 @@ import (
 	"github.com/hondarer/agents-watercooler-mcp/internal/testutil"
 )
 
-// user runs the user subcommand and returns its exit code, stdout and stderr.
+// user runs the user subcommand and returns its exit code, stdout (for list, untabled) and stderr.
 func user(args ...string) (int, string, string) {
 	if len(args) > 0 && args[0] == "list" {
 		return listed(userRaw, args...)
@@ -89,7 +89,7 @@ func TestUserCommands(t *testing.T) {
 		t.Errorf("rotate: %d %q", code, stdout)
 	}
 
-	// list: tab-separated, without tokens or hashes.
+	// list (untabled by user): no tokens or hashes.
 	code, stdout, _ = user("list", "--db", db)
 	lines := strings.Split(strings.TrimSpace(stdout), "\n")
 	if code != 0 || len(lines) != 3 || lines[0] != "NAME\tROLE\tCREATED\tSESSIONS\tLAST_USED\tEXPIRES\tALLOW_FROM" ||

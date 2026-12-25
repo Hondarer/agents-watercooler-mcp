@@ -399,8 +399,9 @@ func exists(root, rel string) (ok bool, isDir bool, real string) {
 	return true, isDir, ""
 }
 
-// brokenLinks checks every document under root. The returned lines use the failure format
-// path:line: [text](target): reason.
+// brokenLinks checks every document under root. The returned lines have the form
+// path:line: [text](target): reason for a broken link, and path:line: problem for a problem that
+// parse found.
 func brokenLinks(t *testing.T, root string) (nFiles int, fails []string) {
 	t.Helper()
 	files := documents(t, root)

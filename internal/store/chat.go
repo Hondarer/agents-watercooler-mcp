@@ -17,7 +17,8 @@ const (
 	// reserved: it cannot be added, removed, given a token, given another role, or given an
 	// allow list. It stays a member and may connect from anywhere.
 	LocalUser = "local"
-	// WatercoolerRoom is the room every scope has. It is the only room.
+	// WatercoolerRoom is the room every scope has. Every session of the scope belongs to it and
+	// cannot leave it (see rooms.go).
 	WatercoolerRoom = "watercooler"
 
 	// localTokenHash marks a user without a token. Token hashes are hexadecimal digests, so no
@@ -27,7 +28,7 @@ const (
 
 // Limits bound what sessions can store. The server sets them from its startup options (see
 // package config); the usage guide (watercooler_help) states the values in effect. Lowering a limit
-// deletes nothing: it applies to new messages, sessions and memories.
+// deletes nothing: it applies to new messages, sessions, rooms and memories.
 type Limits struct {
 	// MaxBodyBytes is the largest message body, in bytes of UTF-8.
 	MaxBodyBytes int
@@ -42,8 +43,9 @@ type Limits struct {
 	MaxRoomsPerScope int
 	// MaxMemoryBytes is the largest memory body, in bytes of UTF-8.
 	MaxMemoryBytes int
-	// MaxMemoriesPerScope is the most memories one scope (one user, one repository unit, or one
-	// branch) can hold, faded and pinned ones included. Creating a memory fails beyond it.
+	// MaxMemoriesPerScope is the most memories one scope (one user, one repository unit, one
+	// branch, or the shared scope) can hold, faded and pinned ones included. Creating a memory
+	// fails beyond it.
 	MaxMemoriesPerScope int
 }
 
@@ -465,10 +467,11 @@ func loadSession(ctx context.Context, tx *sql.Tx, id int64) (Session, error) {
 //
 // To a room (target.Room, a normalized room name), the message is queued for every other
 // session of the range for WatercoolerRoom, or for the other members in the range for a created room
-// (see rooms.go), except those whose inbox is full (Sent.Skipped). A room that does not exist
-// in the scope fails with ErrNoSuchRoom. To one session (target.User and target.Name), the
-// session must be in the range: a session outside it and a missing session both fail with
-// ErrNoSuchSession, and a full inbox fails with ErrInboxFull.
+// (see rooms.go), except those whose inbox is full (Sent.Skipped). Sending to a created room also
+// makes the sender a member of it. A room that does not exist in the scope fails with
+// ErrNoSuchRoom. To one session (target.User and target.Name), the session must be in the range:
+// a session outside it and a missing session both fail with ErrNoSuchSession, and a full inbox
+// fails with ErrInboxFull.
 func (s *Store) Send(ctx context.Context, senderID int64, scope string, target Target, body string) (Sent, error) {
 	rule, ok := scopeRules[scope]
 	if !ok {
@@ -550,8 +553,9 @@ func (s *Store) sendToSession(ctx context.Context, tx *sql.Tx, sender Session, s
 
 func (s *Store) sendToRoom(ctx context.Context, tx *sql.Tx, sender Session, sc Scope, room, body string) (Sent, error) {
 	now := millis(s.now())
-	// The watercooler of a scope is created at its first message (the watercooler of a user is created
-	// together with the user). Other rooms are created only by CreateRoom.
+	// The watercooler of a repository or branch is created at its first message (that of a user is
+	// created together with the user, and the shared one with the schema). Other rooms are created
+	// only by CreateRoom.
 	roomID, ok, err := findRoom(ctx, tx, sender, sc, room, now)
 	switch {
 	case err != nil:

@@ -5,8 +5,10 @@
 //
 // Users and their tokens are managed with the user subcommand (see user.go), sessions,
 // messages and memories with the session, message and memory subcommands, and the export
-// subcommand writes the messages and memories as Markdown files (see admin.go). Diagnostics
-// go to standard error.
+// subcommand writes the messages and memories as Markdown files (see admin.go). The backup
+// subcommand saves a snapshot of the database (see backup.go). The connection, tools and call
+// subcommands are the CLI mode, for agents that cannot use MCP (see internal/watercoolercli), and
+// version prints the version. Diagnostics go to standard error.
 package main
 
 import (

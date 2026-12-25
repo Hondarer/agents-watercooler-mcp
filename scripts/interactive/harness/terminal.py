@@ -1,9 +1,9 @@
 """A program running in a pseudo-terminal, with its output collected in the background.
 
-This is the only module that knows which operating system it runs on: open_terminal picks
-the implementation (terminal_posix on Linux and WSL, terminal_windows on Windows). The
-implementations provide the five primitives of Terminal; everything else (collecting output,
-waiting for text, typing, stopping) is shared here.
+This module picks the implementation for the operating system (terminal_windows on Windows,
+terminal_posix elsewhere). The implementations provide the five primitives of Terminal and the
+functions new_terminal, new_process_group, interrupt_process and kill_tree; everything else
+(collecting output, waiting for text, typing, stopping) is shared here.
 """
 
 from __future__ import annotations
@@ -285,7 +285,8 @@ def open_terminal() -> Terminal:
 
 
 def new_process_group() -> dict:
-    """Keyword arguments of subprocess.Popen that let interrupt_process reach the process alone."""
+    """Keyword arguments of subprocess.Popen that start the process in a process group of its own,
+    so that interrupt_process and the kill at the timeout of run do not reach the harness."""
     return _platform().new_process_group()
 
 

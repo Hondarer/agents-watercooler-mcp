@@ -14,12 +14,13 @@ import (
 // The zero value selects everything. Several fields together keep the records
 // that meet all of them.
 //
-// User is compared with the names stored on the records, not with the rows of
-// users, so a name can be given after the user was removed. On a message those
-// names are the sender, the direct recipient and each delivery recipient. On a
-// memory they are the identifier of a user scope and the creator (created_user),
-// which stays when a memory outside that user's own scope outlives the user.
-// Messages the removed user sent do not: they are deleted with the user.
+// User need not name an existing user. On a message it is compared with the
+// current user names of the sender, the direct recipient and each delivery
+// recipient. A removed user matches no message: the messages the user sent or
+// was addressed in, and the deliveries to the user, are deleted with the user.
+// On a memory it is compared with the stored identifier of a user scope and the
+// stored creator (created_user), which stays when a memory outside that user's
+// own scope outlives the user.
 type RecordFilter struct {
 	User  string
 	Scope string

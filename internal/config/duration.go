@@ -40,7 +40,8 @@ func ParseDuration(s string) (time.Duration, error) {
 }
 
 // FormatDuration renders a non-negative duration as the options accept it, without zero
-// units: 14d, 1d12h, 1h, 1m30s, 0. A part below a second is rendered as time.Duration does.
+// units: 14d, 1d12h, 1h, 1m30s (0 is 0s). With a part below a second, everything below a day is
+// rendered as time.Duration does, zero units included: 1h0m0.5s.
 func FormatDuration(d time.Duration) string {
 	if d <= 0 {
 		return d.String()

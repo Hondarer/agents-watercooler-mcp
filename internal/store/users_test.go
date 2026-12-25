@@ -108,7 +108,7 @@ func TestRemoveUser(t *testing.T) {
 	b2 := join(t, s, bob.ID, "b2")
 	l1 := joinWith(t, s, JoinParams{UserID: local, Name: "l1", Location: repo})
 
-	// bob sends 2 messages (3 deliveries), and receives 1 direct message from l1.
+	// bob sends 2 messages (2 deliveries), and receives 1 direct message from l1 (1 delivery).
 	if _, err := sendRoom(s, b1, ScopeRepository, WatercoolerRoom, "to the repository"); err != nil { // to l1
 		t.Fatal(err)
 	}
@@ -173,7 +173,8 @@ func TestSameSessionNameForTwoUsers(t *testing.T) {
 	}
 }
 
-// The four combinations of scope and target, with two users.
+// The four combinations of the scopes user and repository with the targets room and session, with
+// two users.
 func TestScopesAndTargets(t *testing.T) {
 	ctx := context.Background()
 	s, local := openLocal(t)
@@ -241,7 +242,8 @@ func TestScopesAndTargets(t *testing.T) {
 		t.Errorf("%d messages without scope id (%v)", empty, err)
 	}
 
-	// VisibleSessions: the viewer's user, and other users' sessions of the viewer's unit.
+	// VisibleSessions: the sessions of any scope of the viewer, which through the shared scope is
+	// every session.
 	viewer, sessions, _, err := s.VisibleSessions(ctx, l1.ID, 100)
 	if err != nil {
 		t.Fatal(err)

@@ -57,9 +57,8 @@ func memoryCount(t *testing.T, s *Store, table string) int {
 	return n
 }
 
-// The retention model gives the values of the proposal: with a half-life of 7 days and a
-// threshold of 0.1, a memory fades about 23, 47, 70 and 93 days after it was last touched when
-// it was referenced 0, 1, 3 and 7 times.
+// With a half-life of 7 days and a threshold of 0.1, a memory in an active scope fades about 23,
+// 47, 70 and 93 days after it was last touched when it was referenced 0, 1, 3 and 7 times.
 func TestRetentionModel(t *testing.T) {
 	p := DefaultRetention()
 	for _, c := range []struct{ refs, days int }{{0, 23}, {1, 47}, {3, 70}, {7, 93}} {
@@ -219,8 +218,9 @@ func TestMemoryValidation(t *testing.T) {
 	}
 }
 
-// Sessions use the memories of the scopes they belong to: their user, and their repository
-// across users. Other memories look missing.
+// Sessions use the memories of the scopes they belong to, here those of their user, and of their
+// repository across users (branch_test.go and shared_test.go cover the other scopes). Other
+// memories look missing.
 func TestMemoryScopes(t *testing.T) {
 	ctx := context.Background()
 	s, local := openLocal(t)
