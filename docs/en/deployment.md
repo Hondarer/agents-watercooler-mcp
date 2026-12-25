@@ -121,10 +121,10 @@ Table: Verified scope
 |---|---|---|
 | Deployment, repair of missing files, change detection, rejection of legacy syntax, Codex messaging, backups, restore, and detecting a stopped server and requesting its start | Verified | Automated test. Temporary schema 11 databases. Windows 11 x64 (Python 3.14), Oracle Linux 8.10 x86_64 (WSL 2 NAT, Python 3.12) |
 | Synchronization while the everyday server keeps running, and `production --check` for [six CLIs](agent-sessions.md) on both systems | Verified | Real machine. Same environment as the row above. Windows server `rc-b8f65cf2b8ae` |
-| Upgrading to a published release | Verified | Real machine. Same environment as the row above. Upgraded a stopped server from `v20261213.0.0` to `v20261223.0.0` |
+| Upgrading to a published release | Verified | Real machine. Same environment as the row above. Upgraded a stopped server from `v20261213.0.0` to `v20261223.0.0`, and a running server with no joined session from `v20261223.0.0` to `v20261225.0.0` |
 | Connections from both systems through an inbound rule that names no adapter, and detecting and starting a killed server | Verified | Real machine. Same environment as the row above. Windows server `v20261223.0.0`. Killed the supervisor and the server, and ran `daily` with the PID record left behind |
 | Full installation on a new PC, automatic start after a restart of the PC and logon, a real NAT change | Unverified | |
-| Upgrading a running server, restoring or erasing live data | Unverified | |
+| Upgrading a server with joined sessions, restoring or erasing live data | Unverified | |
 | macOS | - | The deployment is specific to Windows |
 
 ## Limitations
