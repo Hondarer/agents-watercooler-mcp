@@ -70,8 +70,8 @@ cd "$stage/release"
 sha256sum -c SHA256SUMS
 for f in agents-watercooler-mcp-*; do
     go version -m "$f"
-    gh attestation verify "$f" --repo hondarer/agents-watercooler-mcp \
-        --signer-workflow hondarer/agents-watercooler-mcp/.github/workflows/release.yml \
+    gh attestation verify "$f" --repo Hondarer/agents-watercooler-mcp \
+        --signer-workflow Hondarer/agents-watercooler-mcp/.github/workflows/release.yml \
         --source-digest "$REV"
 done
 ```
@@ -95,10 +95,10 @@ Table: Verified scope
 
 | Item | Status | Method and environment |
 |---|---|---|
-| Build information of all six executables, compared with the published assets | Verified | Manual comparison (SHA-256, size, build information). `v20261223.0.0`. Go 1.27.5 |
-| Running `version` of the amd64 executables and checks with a temporary DB | Verified | Real machine. `v20261223.0.0`. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) |
-| Build information of the amd64 release candidates for Windows and Linux and checks with a temporary DB | Verified | Real machine. `rc-ac2fa67de314`. Go 1.27.5. Windows 11 x64 and Linux x86_64 (WSL 2) |
-| Attaching the assets and the build provenance by the workflow when a release is published | Verified | GitHub Actions. `v20261223.0.0`. All six executables checked with `gh attestation verify` |
+| Build information of all six executables, compared with the published assets | Verified | Manual comparison (SHA-256, size, build information). `v20261225.0.0`. Go 1.27.5. Windows 11 x64 |
+| Running `version` of the amd64 executables and checks with a temporary DB | Verified | Real machine. `v20261225.0.0`. Windows 11 x64 and Oracle Linux 8.10 x86_64 (WSL 2) |
+| Build information of the amd64 release candidates for Windows and Linux and checks with a temporary DB | Verified | Real machine. `rc-ed865f326053`. Go 1.27.5. Windows 11 x64 and Linux x86_64 (WSL 2) |
+| Attaching the assets and the build provenance by the workflow when a release is published | Verified | GitHub Actions. `v20261225.0.0`. All six executables checked with `gh attestation verify` and the conditions above |
 | The complete Bash sequence as written, and upgrading a live trial to a final release | Unverified | |
 | Windows and Linux arm64 hardware | - | Because no arm64 hardware is available, only cross-compilation is checked |
 | macOS hardware | - | Because no macOS hardware is available, covered only by desk check and automated tests (`macos-latest` in CI) |
